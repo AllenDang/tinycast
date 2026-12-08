@@ -12,7 +12,7 @@ final class AppCore {
     let aiCommands = AICommandStore()
     let aiProvider = AIProviderStore()
     let aiCommandSession = AICommandSession()
-    let clipboardStore = ClipboardStore()
+    let clipboardStore: ClipboardStore
     let clipboardManager: ClipboardMonitor
     let hotKeys = HotKeyBindings()
     let hyperKeyTap = HyperKeyTap()
@@ -147,6 +147,14 @@ final class AppCore {
         self.launcherRanking = launcherRanking
         self.settings = settings
         appIndex = AppIndex(ranking: launcherRanking)
+        #if UI_TESTING
+        let clipboardDirectory = ProcessInfo.processInfo.environment["TINYCAST_UI_METRICS_PATH"].map {
+            URL(fileURLWithPath: $0).appendingPathExtension("clipboard")
+        }
+        clipboardStore = ClipboardStore(directory: clipboardDirectory)
+        #else
+        clipboardStore = ClipboardStore()
+        #endif
         let clipboardManager = ClipboardMonitor(store: clipboardStore, settings: settings)
         self.clipboardManager = clipboardManager
     }
@@ -241,12 +249,18 @@ final class AppCore {
         }
         launcherRanking.resetAll()
         launcherInputMetrics.start()
-        settings.compactMode = false
+        let mode = ProcessInfo.processInfo.environment["TINYCAST_UI_MODE"]
+        settings.compactMode = mode == "compact"
+        if mode == "clipboard" {
+            for index in (0..<30).reversed() {
+                clipboardStore.addText("Clipboard fixture \(index)", sourceBundleID: nil)
+            }
+        }
         settings.customCommandsEnabled = true
         customCommands.replace(with: fixtures)
         appIndex.setCustomCommands(fixtures)
         aiProvider.setEnabled(false)
-        palette.prepare(mode: .launcher)
+        palette.prepare(mode: mode == "clipboard" ? .clipboard : .launcher)
         windowController.show()
     }
     #endif

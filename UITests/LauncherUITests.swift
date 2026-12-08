@@ -15,6 +15,8 @@ final class LauncherUITests: XCTestCase {
             XCTAssertTrue(FileManager.default.createFile(
                 atPath: reportURL.appendingPathExtension("request").path, contents: Data()))
             app.launchEnvironment["TINYCAST_UI_METRICS_PATH"] = reportURL.path
+            if name.contains("CompactExpansion") { app.launchEnvironment["TINYCAST_UI_MODE"] = "compact" }
+            if name.contains("ClipboardOpening") { app.launchEnvironment["TINYCAST_UI_MODE"] = "clipboard" }
             app.launch()
             app.activate()
             XCTAssertTrue(search.waitForExistence(timeout: 10))
@@ -28,6 +30,7 @@ final class LauncherUITests: XCTestCase {
             app = nil
             try? FileManager.default.removeItem(at: reportURL)
             try? FileManager.default.removeItem(at: reportURL.appendingPathExtension("request"))
+            try? FileManager.default.removeItem(at: reportURL.appendingPathExtension("clipboard"))
         }
     }
 
@@ -44,6 +47,29 @@ final class LauncherUITests: XCTestCase {
         if !result.exists && !result.waitForExistence(timeout: 5) {
             XCTFail("Missing result: \(name)\n\(app.debugDescription)")
         }
+    }
+
+    func testCompactExpansionShowsListBelowSearchAfterOneCharacter() {
+        XCTAssertFalse(app.staticTexts["Fixture Safari"].exists)
+        app.typeText("f")
+        XCTAssertEqual(search.value as? String, "f")
+        let firstFixture = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "Fixture ")).firstMatch
+        assertRowBelowSearch(firstFixture)
+    }
+
+    func testClipboardOpeningShowsListBelowSearchWithoutTyping() {
+        XCTAssertEqual(search.value as? String, "")
+        assertRowBelowSearch(app.staticTexts["Today"])
+    }
+
+    private func assertRowBelowSearch(_ row: XCUIElement) {
+        if !row.waitForExistence(timeout: 5) {
+            XCTFail("Missing first list row: \(app.windows.debugDescription)")
+            return
+        }
+        let frame = row.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertGreaterThanOrEqual(frame.minY, search.frame.maxY)
     }
 
     func testTypingBackspaceAndReplacement() {

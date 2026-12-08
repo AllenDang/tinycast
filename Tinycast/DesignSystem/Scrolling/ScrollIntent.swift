@@ -17,6 +17,13 @@ extension View {
             Color.clear.frame(height: 0).id(ScrollOrigin.id)
         }
     }
+
+    func pinOriginOnInsetSettle(_ scroll: ScrollIntent, proxy: ScrollViewProxy) -> some View {
+        onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, _ in
+            guard scroll.kind == .top else { return }
+            proxy.scrollToOrigin()
+        }
+    }
 }
 
 private enum ScrollOrigin {

@@ -22,6 +22,10 @@ The flat `selection` index is the single source of truth for highlight / activat
 match the visible row order**, including the inline calculator card at index 0 when present (see
 [calculator.md](calculator.md)).
 
+A freshly mounted list can receive the floating header's top inset after its first layout. The lists
+reapply a `.top` scroll intent when that inset changes, so the top row starts below the search
+field. A `.follow` intent is left alone so an inset update does not undo keyboard navigation.
+
 ## Window placement
 
 `PaletteWindowController` resolves an anchor (left edge + top edge) **once per summon** and reuses it
