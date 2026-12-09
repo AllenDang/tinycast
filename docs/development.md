@@ -107,6 +107,8 @@ The validator is a development tool only; no inference engine or validator ships
 Standalone harnesses:
 
 ```sh
+swiftc -swift-version 6 Tinycast/Windows/AuxWindowPlacement.swift Tools/aux-window-placement-test.swift \
+    -o /tmp/aux-window-placement-test && /tmp/aux-window-placement-test  # tool windows across display changes
 swiftc -swift-version 6 Tinycast/Features/Launcher/Model/SearchRelevance.swift Tools/fuzz-test.swift \
     -o /tmp/fuzz-test && /tmp/fuzz-test                            # launcher matcher + field priority
 swiftc -swift-version 6 Tinycast/Features/Launcher/Model/SearchRelevance.swift \
@@ -154,16 +156,9 @@ swiftc -swift-version 6 Tinycast/Platform/Memo.swift Tools/memo-test.swift \
 swiftc -swift-version 6 Tinycast/Palette/PaletteRowIndex.swift \
     Tools/palette-selection-test.swift \
     -o /tmp/palette-selection-test && /tmp/palette-selection-test  # palette flat-selection row order
-swiftc -swift-version 6 Tinycast/Features/AI/Model/AICommand.swift Tools/ai-command-test.swift \
-    -o /tmp/ai-command-test && /tmp/ai-command-test               # AI command store + keyword recognizer
-swiftc -swift-version 6 Tinycast/Features/AI/Model/AIProvider.swift \
-    Tinycast/Features/AI/Model/AICommand.swift Tools/ai-provider-test.swift \
-    -o /tmp/ai-provider-test && /tmp/ai-provider-test             # AI models + legacy configuration
 swiftc -swift-version 6 Tinycast/Features/Settings/SettingsKeys.swift \
     Tinycast/Features/Backup/Model/SettingsData.swift Tools/settings-backup-test.swift \
     -o /tmp/settings-backup-test && /tmp/settings-backup-test      # settings backup completeness
-swiftc -swift-version 6 Tinycast/Features/AI/Model/AIPromptTemplateEngine.swift Tools/ai-prompt-template-test.swift \
-    -o /tmp/ai-prompt-template-test && /tmp/ai-prompt-template-test
 swiftc -swift-version 6 Tinycast/Features/Settings/LegacyFeatureCleanupRunner.swift \
     Tinycast/Features/Settings/LegacyFeatureCleanupCoordinator.swift Tools/legacy-feature-cleanup-test.swift \
     -o /tmp/legacy-feature-cleanup-test && /tmp/legacy-feature-cleanup-test
@@ -215,13 +210,6 @@ to the visible row order, which is why that file must stay Foundation-only while
 contract the palette guarantees: the calculator card occupies index 0 when present, section headers
 consume no index, empty sections are stepped over, `row(at:)` and `index(section:offset:)` invert each
 other across a sweep of section shapes, and a clamped selection always resolves to a row.
-
-The AI-command harness compiles the real `AICommand` model and `AICommandStore` (CRUD, trimming,
-keyword-uniqueness validation) plus `AICommand.firstMatch`, the raw-query-string recognizer that
-decides whether a query is `<keyword> <text>` — the same layer `CalcEngine.evaluate` parses at,
-rather than a search over already-ranked rows. It touches neither the network nor the Keychain:
-`AIProviderStore`, `AIChatClient` and `AICommandSession` aren't pure and are covered by the app build
-instead. The full contract is in [ai-commands.md](ai-commands.md).
 
 ## Formatting
 

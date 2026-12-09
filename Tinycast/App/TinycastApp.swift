@@ -24,7 +24,7 @@ struct TinycastApp: App {
                     let tools = AppCore.shared.dynamicToolCoordinator
                     ForEach(tools.sessions) { session in
                         Menu(session.tool.manifest.name) {
-                            Button("Open Window") { tools.show(session) }
+                            Button("Show Window") { tools.show(session) }
                             Button(session.isConnected ? "End Session" : "Remove Session", role: .destructive) {
                                 Task { await tools.end(session) }
                             }

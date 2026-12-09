@@ -52,7 +52,8 @@ def show(item):
 
 
 def main():
-    if json.loads(sys.stdin.readline()) != {"type": "hello", "version": 2}:
+    hello = json.loads(sys.stdin.readline())
+    if hello.get("type") != "hello" or hello.get("version") != 2:
         return
     matching, visible = ITEMS, PAGE
     send("view", version=2, components=[

@@ -1,7 +1,8 @@
 # Tinycast Dynamic Tools v2: one canonical host-to-backend JSON line.
 # Real host events may use a different key order; decode them as JSON objects.
-root ::= ws (hello | activate | select | change | load-more) ws ("\r"? "\n")?
-hello ::= "{" ws kind "\"hello\"" comma "\"version\"" colon "2" ws "}"
+root ::= ws (hello | activate | select | change | load-more | close) ws ("\r"? "\n")?
+close ::= "{" ws kind "\"close\"" ws "}"
+hello ::= "{" ws kind "\"hello\"" comma "\"version\"" colon "2" (comma "\"argument\"" colon string)? ws "}"
 activate ::= "{" ws kind "\"activate\"" event-target event-values ws "}"
 select ::= "{" ws kind "\"select\"" event-target comma "\"row\"" colon id event-values ws "}"
 change ::= "{" ws kind "\"change\"" event-target event-values ws "}"

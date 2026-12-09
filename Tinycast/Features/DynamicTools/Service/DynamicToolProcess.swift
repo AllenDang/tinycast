@@ -78,6 +78,20 @@ final class DynamicToolProcess {
         }
     }
 
+    func close() {
+        continuation.finish()
+        let writer = input.fileHandleForWriting
+        let finalEvent = try? DynamicToolEvent.close.encoded()
+        writeQueue.async {
+            defer { try? writer.close() }
+            if let finalEvent { try? writer.write(contentsOf: finalEvent) }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            terminate()
+        }
+    }
+
     private func detach() {
         continuation.finish()
         output.fileHandleForReading.readabilityHandler = nil

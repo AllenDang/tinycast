@@ -7,6 +7,8 @@ struct DynamicToolViewState {
     private(set) var components: [DynamicToolComponent] = []
     private(set) var inputs: [String: DynamicToolValue] = [:]
     private(set) var roots: [String] = []
+    private(set) var followsBottom = false
+    private(set) var footer: String?
     private var indices: [String: Int] = [:]
 
     func component(id: String) -> DynamicToolComponent? { indices[id].map { components[$0] } }
@@ -50,7 +52,8 @@ struct DynamicToolViewState {
                 throw DynamicToolError.invalid("The view must use protocol v\(DynamicToolManifest.protocolVersion).")
             }
             guard message.revision > (revision ?? 0) else { throw Self.invalidRevision }
-            try replaceView(new)
+            try replaceView(new, footer: message.footer)
+            followsBottom = message.followBottom ?? false
             revision = message.revision
         case .update, .batch:
             guard let revision else { throw DynamicToolError.invalid("Send a view before updating it.") }
@@ -66,7 +69,7 @@ struct DynamicToolViewState {
         }
     }
 
-    private mutating func replaceView(_ new: [DynamicToolComponent]) throws {
+    private mutating func replaceView(_ new: [DynamicToolComponent], footer: String?) throws {
         guard (1...48).contains(new.count), Set(new.map(\.id)).count == new.count,
             new.filter({ $0.type == .image }).count <= 4 else {
             throw DynamicToolError.invalid("Invalid component count, image count or duplicate ID.")
@@ -74,6 +77,9 @@ struct DynamicToolViewState {
         for component in new { try component.validate() }
         let newIndices = Dictionary(uniqueKeysWithValues: new.enumerated().map { ($0.element.id, $0.offset) })
         let newRoots = try Self.layoutRoots(new, indices: newIndices)
+        if let footer, !newRoots.contains(footer) {
+            throw DynamicToolError.invalid("The footer must refer to a root component.")
+        }
         let newInputs = Dictionary(uniqueKeysWithValues: new.compactMap { newComponent -> (String, DynamicToolValue)? in
             let id = newComponent.id
             if newComponent.value == nil, let previous = component(id: id), previous.type == newComponent.type,
@@ -82,7 +88,8 @@ struct DynamicToolViewState {
         })
         components = new
         indices = newIndices
-        roots = newRoots
+        roots = newRoots.filter { $0 != footer }
+        self.footer = footer
         inputs = newInputs
     }
 

@@ -48,14 +48,8 @@ struct PaletteRowIndex: Equatable {
     }
 }
 
-enum LauncherLeadingSlot: Equatable {
-    case calculator
-    case aiReady
-    case aiPending
-}
-
 enum LauncherSelectableSlot: Equatable {
-    case leading(LauncherLeadingSlot)
+    case calculator
     case function(Int)
     case app(Int)
 }
@@ -64,9 +58,9 @@ enum LauncherSelectableSlot: Equatable {
 struct LauncherSelectableLayout: Equatable {
     let slots: [LauncherSelectableSlot]
 
-    init(leading: LauncherLeadingSlot?, functionCount: Int, appCount: Int) {
+    init(hasCalculator: Bool = false, functionCount: Int, appCount: Int) {
         var slots: [LauncherSelectableSlot] = []
-        if let leading { slots.append(.leading(leading)) }
+        if hasCalculator { slots.append(.calculator) }
         slots.append(contentsOf: (0..<functionCount).map(LauncherSelectableSlot.function))
         slots.append(contentsOf: (0..<appCount).map(LauncherSelectableSlot.app))
         self.slots = slots

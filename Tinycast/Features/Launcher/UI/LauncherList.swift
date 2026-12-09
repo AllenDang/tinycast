@@ -10,11 +10,6 @@ struct LauncherList: View {
     var calcSelected = false
     var onActivateCalc: () -> Void = {}
     var onCalcActions: () -> Void = {}
-    var aiIntent: AICommandMatch?
-    var aiIntentSelected = false
-    var onActivateAI: () -> Void = {}
-    var aiPending: AICommand?
-    var aiPendingSelected = false
     let onActivate: (AppEntry) -> Void
     let onActions: (AppEntry) -> Void
     var funcSuggestions: [CalcParser.FunctionSuggestion] = []
@@ -25,14 +20,10 @@ struct LauncherList: View {
     @Environment(AppSettings.self) private var settings
 
     private nonisolated static let calcRowID = "calc-card"
-    private nonisolated static let aiRowID = "ai-command-card"
-    private nonisolated static let aiPendingRowID = "ai-command-hint"
 
     private enum Row: Identifiable {
         case header(String)
         case calc(CalcResult)
-        case aiCommand(AICommandMatch)
-        case aiPendingCommand(AICommand)
         // The index addresses the original suggestions array.
         case funcSuggestion(CalcParser.FunctionSuggestion, Int)
         case app(AppEntry)
@@ -40,8 +31,6 @@ struct LauncherList: View {
             switch self {
             case .header(let title): return "header-" + title
             case .calc: return LauncherList.calcRowID
-            case .aiCommand: return LauncherList.aiRowID
-            case .aiPendingCommand: return LauncherList.aiPendingRowID
             case .funcSuggestion(let f, _): return "func-\(f.name)"
             case .app(let app): return app.id
             }
@@ -51,15 +40,11 @@ struct LauncherList: View {
     /// Scroll target for the current selection.
     private var selectedRowID: String? {
         if calcSelected { return Self.calcRowID }
-        if aiIntentSelected { return Self.aiRowID }
-        if aiPendingSelected { return Self.aiPendingRowID }
         return selectedID
     }
 
     private var firstRowSelected: Bool {
         if calc != nil { return calcSelected }
-        if aiIntent != nil { return aiIntentSelected }
-        if aiPending != nil { return aiPendingSelected }
         return selectedID != nil && selectedID == results.first?.id
     }
 
@@ -71,8 +56,6 @@ struct LauncherList: View {
         let showSections: Bool
         let funcSuggestions: [CalcParser.FunctionSuggestion]
         let calc: CalcResult?
-        let aiIntent: AICommandMatch?
-        let aiPending: AICommand?
     }
 
     @State private var rowsMemo = Memo<RowsKey, [Row]>()
@@ -81,7 +64,7 @@ struct LauncherList: View {
         let key = RowsKey(
             results: results, favoriteCount: favoriteCount, showSections: showSections,
             funcSuggestions: funcSuggestions,
-            calc: calc, aiIntent: aiIntent, aiPending: aiPending)
+            calc: calc)
         return rowsMemo.value(for: key) { computeRowsUncached() }
     }
 
@@ -89,10 +72,6 @@ struct LauncherList: View {
         var calcRows: [Row] = []
         if let calc {
             calcRows = [.header("Calculator"), .calc(calc)]
-        } else if let aiIntent {
-            calcRows = [.header(aiIntent.command.name), .aiCommand(aiIntent)]
-        } else if let aiPending {
-            calcRows = [.header(aiPending.name), .aiPendingCommand(aiPending)]
         }
         guard showSections else {
             var rows = calcRows
@@ -139,7 +118,7 @@ struct LauncherList: View {
     var body: some View {
         let rows = computeRows()
         return Group {
-            if results.isEmpty && calc == nil && aiIntent == nil && aiPending == nil && funcSuggestions.isEmpty {
+            if results.isEmpty && calc == nil && funcSuggestions.isEmpty {
                 EmptyResults(text: "No apps found")
             } else {
                 ScrollViewReader { proxy in
@@ -154,14 +133,6 @@ struct LauncherList: View {
                                         .contentShape(Rectangle())
                                         .onTapGesture(perform: onActivateCalc)
                                         .onRightClick(perform: onCalcActions)
-                                        .padding(.bottom, Theme.Spacing.xs)
-                                case .aiCommand(let match):
-                                    AICommandCard(match: match, selected: aiIntentSelected)
-                                        .contentShape(Rectangle())
-                                        .onTapGesture(perform: onActivateAI)
-                                        .padding(.bottom, Theme.Spacing.xs)
-                                case .aiPendingCommand(let command):
-                                    AICommandHintCard(command: command, selected: aiPendingSelected)
                                         .padding(.bottom, Theme.Spacing.xs)
                                 case .funcSuggestion(let fn, let idx):
                                     FuncSuggestionRow(suggestion: fn, selected: idx == funcSuggestionSelectedIndex)

@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum SettingsTab: Int, CaseIterable, Identifiable {
-    case general, applications, systemSettings, systemActions, commands,
-        aiCommands, windowManagement, clipboard, permissions, backup, miscellaneous, about, dynamicTools
+    case general, applications, systemSettings, systemActions, commands, dynamicTools,
+        windowManagement, clipboard, permissions, backup, miscellaneous, about
     var id: Int { rawValue }
 
     var title: String {
@@ -12,14 +12,13 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .systemSettings: return "System Settings"
         case .systemActions: return "System Actions"
         case .commands: return "Commands"
-        case .aiCommands: return "AI Commands"
+        case .dynamicTools: return "Dynamic Tools"
         case .windowManagement: return "Window Management"
         case .clipboard: return "Clipboard"
         case .permissions: return "Permissions"
         case .backup: return "Backup"
         case .miscellaneous: return "Miscellaneous"
         case .about: return "About"
-        case .dynamicTools: return "Dynamic Tools"
         }
     }
 
@@ -30,14 +29,13 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .systemSettings: return "gearshape"
         case .systemActions: return "bolt"
         case .commands: return "terminal"
-        case .aiCommands: return AICommand.sfSymbol
+        case .dynamicTools: return DynamicToolManifest.symbol
         case .windowManagement: return "macwindow"
         case .clipboard: return "doc.on.clipboard"
         case .permissions: return "lock.shield"
         case .backup: return "arrow.up.arrow.down.circle"
         case .miscellaneous: return "ellipsis.circle"
         case .about: return "info.circle"
-        case .dynamicTools: return DynamicToolManifest.symbol
         }
     }
 
@@ -49,14 +47,13 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .systemSettings: return .indigo
         case .systemActions: return .orange
         case .commands: return .green
-        case .aiCommands: return .mint
+        case .dynamicTools: return .mint
         case .windowManagement: return .blue
         case .clipboard: return .orange
         case .permissions: return .blue
         case .backup: return .teal
         case .miscellaneous: return .purple
         case .about: return .pink
-        case .dynamicTools: return .mint
         }
     }
 }

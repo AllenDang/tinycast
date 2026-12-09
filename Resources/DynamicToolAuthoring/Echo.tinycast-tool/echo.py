@@ -11,17 +11,23 @@ def send(message):
 
 def main():
     first = sys.stdin.readline()
-    if not first or json.loads(first) != {"type": "hello", "version": 2}:
+    if not first:
         return
+    hello = json.loads(first)
+    if hello.get("type") != "hello" or hello.get("version") != 2:
+        return
+    argument = hello.get("argument", "")
     send({"type": "view", "version": 2, "revision": REVISION, "components": [
         {"id": "form", "type": "section", "label": "Echo", "children": ["message", "send"]},
-        {"id": "message", "type": "text", "label": "Message"},
+        {"id": "message", "type": "text", "label": "Message", "value": argument},
         {"id": "send", "type": "button", "label": "Echo Message"},
-        {"id": "status", "type": "label", "label": "Status", "text": "Ready"},
-        {"id": "output", "type": "markdown"},
+        {"id": "status", "type": "label", "label": "Status", "text": "Echoed" if argument else "Ready"},
+        {"id": "output", "type": "markdown", "text": argument},
     ]})
     for line in sys.stdin:
         event = json.loads(line)
+        if event.get("type") == "close":
+            break
         if (event.get("revision"), event.get("type"), event.get("source")) != (REVISION, "activate", "send"):
             continue
         text = event.get("values", {}).get("message", "").strip()

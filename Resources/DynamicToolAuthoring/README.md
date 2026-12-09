@@ -11,7 +11,7 @@ source. Nothing here is installed as a tool or run automatically.
 | --- | --- |
 | [`tool-manifest.gbnf`](tool-manifest.gbnf) | Constrain generation of one `tool.json` manifest. |
 | [`backend-line.gbnf`](backend-line.gbnf) | Constrain one JSON object your program sends to Tinycast: `view`, `update`, or `batch`. |
-| [`host-event.gbnf`](host-event.gbnf) | Reference for `hello`, `activate`, `select`, `change`, and `loadMore` from Tinycast. |
+| [`host-event.gbnf`](host-event.gbnf) | Reference for `hello`, `activate`, `select`, `change`, `loadMore`, and `close` from Tinycast. |
 | [`Echo.tinycast-tool/`](Echo.tinycast-tool) | Runnable, offline Python example with a form, Markdown output, and an atomic update. |
 
 The grammars use llama.cpp GBNF, with `root` as the entry rule. Each protocol grammar represents **one
@@ -28,7 +28,8 @@ cross-references, layout cycles, types of patch targets, date validity, or byte 
    in `entry`. Do not use an absolute path, an argument string, or a symbolic link. IDs and the
    keyword are 1–96 ASCII letters, digits, `-`, `_` or `.`; `entry` cannot start with a dot.
 3. Copy the directory to **Settings → Dynamic Tools → Open Folder**, then click **Reload**. Find the
-   tool by keyword in the launcher, or click **Open** in Settings.
+   tool by keyword in the launcher, or click **Open** in Settings. Type the exact keyword followed by
+   a space and text (e.g. `echo-demo Hello world`) to open a new session with a launch argument.
 
 Tinycast executes the entry directly with the tool directory as its working directory. Only a limited
 `PATH` and `LANG` are supplied; for Python, `#!/usr/bin/env python3` works if Python is available on
@@ -37,8 +38,11 @@ before placing a package in Tools, and do not put credentials in `tool.json` or 
 
 ## Initialize, receive events, update the view
 
-1. **Read stdin** as UTF-8 JSON Lines. Wait for `{"type":"hello","version":2}`. Do not emit status logs
-   to stdout; diagnostics belong on stderr. Tinycast does not retain stderr.
+1. **Read stdin** as UTF-8 JSON Lines. Check `type == "hello"` and `version == 2`; read the optional
+   `argument` string (up to 8 KiB in UTF-8), e.g. `{"type":"hello","version":2,"argument":"Hello world"}`.
+   It is one string, not shell arguments. Decide in the backend whether to start work or prefill a field.
+   Without launcher input, `argument` is omitted. Do not emit status logs to stdout; diagnostics belong
+   on stderr. Tinycast does not retain stderr.
 2. **Send the first view** promptly (within five seconds). It contains `type: "view"`, `version: 2`, a
    positive `revision` (start with `1`), and the flat `components` array. Write one line and flush.
 3. **Handle user events**. Each event has the current `revision`, the component ID in `source`, and a
@@ -53,12 +57,71 @@ before placing a package in Tools, and do not put credentials in `tool.json` or 
 
 `replace` changes only supplied properties. Use `append` with `text` for Markdown streaming or
 with `rows` for pagination. For layout changes, new column definitions, or removing an optional
-property, send a new view. `⌘W` closes the view, not your process; a tool can be reopened from Tool
-Sessions. Backend cancellation is an ordinary button event, not a reserved `stop` message.
+property, send a new view. A tool's own Stop button is an ordinary `activate` event, not a reserved
+`stop` message.
+
+## Arrange components
+
+A component can end in an optional `layout` object. Keep these fields in the order shown when using
+`backend-line.gbnf`. Omit fields to keep the host defaults. Change a layout by sending a new `view`.
+
+| Field | Options |
+| --- | --- |
+| `alignment` | `leading`, `center`, `trailing`: position the component in its slot; a section also uses it as the default alignment for its children. |
+| `textAlignment` | `leading`, `center`, `trailing`: align text separately from its component. Native controls retain their own layout where applicable. |
+| `verticalAlignment` | Rows only: `top` (default), `center`, `bottom`, `firstTextBaseline`, `lastTextBaseline`. |
+| `distribution` | Rows only: `equal` (default flexible slots), `leading`, `center`, `trailing` (group children), `spaceBetween` (spread children across the row). |
+| `spacing` | Rows and sections only: `none`, `xs`, `sm`, `md`, `lg`, `xl`, `xxl`. |
+| `padding`, `paddingHorizontal`, `paddingVertical` | Same tokens as `spacing`. Axis-specific values override uniform padding. |
+| `width` | `fit` for natural size; `fill` for available width. An explicit maximum can constrain either. |
+| `minWidth`, `maxWidth`, `minHeight` | Integer macOS points: width 0–1600 (`maxWidth` at least 1) and minimum height 0–800. |
+
+Use a `spacer` between row children for flexible empty space. For a right-positioned chat message
+with left-aligned text in a left-to-right interface, make it its own Markdown component:
+
+```json
+{"id":"user-turn","type":"markdown","text":"Hello!","layout":{"alignment":"trailing","textAlignment":"leading","padding":"sm","width":"fit","maxWidth":380}}
+```
+
+## Stream Markdown
+
+Use a `markdown` component and append **only the new text** in each `update`. Tinycast renders the
+accumulated Markdown after each update, so chunks can split a Markdown construct. Flush each line:
+
+```jsonl
+{"type":"view","version":2,"revision":1,"components":[{"id":"reply","type":"markdown","label":"Reply"}]}
+{"type":"update","revision":1,"target":"reply","op":"append","text":"**First"}
+{"type":"update","revision":1,"target":"reply","op":"append","text":" result**\n\n- Next item"}
+```
+
+For a chat window, set `"followBottom":true` and `"footer":"composer"` on the **view**, before
+`components` in the grammar. `footer` points to a root component that is placed below the scrolling
+area. Use a `section` for the composer to group a multiline input and Send/Stop buttons. Leave the
+Markdown transcript outside that section. Following is off by default; when enabled, Tinycast
+starts at the bottom, pauses while the user reads above it, and resumes on returning to the bottom.
+
+```jsonl
+{"type":"view","version":2,"revision":1,"followBottom":true,"footer":"composer","components":[{"id":"chat","type":"markdown"},{"id":"composer","type":"section","children":["prompt","send"]},{"id":"prompt","type":"multiline","label":"Message"},{"id":"send","type":"button","label":"Send"}]}
+```
+
+The tool owns the conversation. On `activate` from `send`, read `values.prompt`, add the user turn
+and pass the relevant turns to your model. Stream only new reply text via `append` and keep saved
+history in the backend if it should survive closing the window. Tinycast does not call a model.
+
+Keep the component ID and revision stable for the stream. Use `replace` with `"text":""` to clear
+it before a new response. See the 256 KiB accumulated limit below.
+
+## Close the session
+
+`⌘W` or the red close button closes the window and ends the session. **End Session** does the same
+after confirmation. Tinycast sends a final `{"type":"close"}` (no revision or input values) and closes
+stdin. Handle it even if you have not sent a view yet. Save what you need, stop work, and exit;
+Tinycast asks the direct child to terminate if it has not exited after two seconds. Opening the
+tool again starts a fresh session with a new `hello`.
 
 ## Components and events
 
-- **Layout:** `section`, `row`, `divider`. Containers reference IDs from the same flat array with
+- **Layout:** `section`, `row`, `divider`, `spacer`. Containers reference IDs from the same flat array with
   `children`; no cycles or shared children. Unreferenced nodes are roots in declaration order.
   A `section` can have a label, a `row` cannot. Keep depth at most four and total components at most 48.
 - **Text and forms:** `text`, `multiline`, `search`, `password`, `date`, `toggle`, `picker`, `stepper`.
@@ -88,6 +151,6 @@ text returned by the backend. See the bundled grammar for the permitted canonica
 
 > Read README.md, the three .gbnf files, and Echo.tinycast-tool in this folder. Make a runnable
 > Tinycast v2 .tinycast-tool package for the task I describe. Use the grammar for the manifest and
-> backend messages, and a JSON parser for stdin events. Wait for `hello`, send the initial view under
-> revision 1, flush every line, and keep all business logic in the backend. Test an input event
+> backend messages, and a JSON parser for stdin events. Read the optional launch `argument` in `hello`,
+> send the initial view under revision 1, flush every line, and keep all business logic in the backend. Test an input event
 > locally by piping JSON Lines to the entry. Do not embed credentials or invent additional components.

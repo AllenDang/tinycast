@@ -52,12 +52,13 @@ the composition root, so held hotkeys cannot create competing presenters.
 `TinycastApp` declares only a `MenuBarExtra`. AppKit owns every window:
 
 - `PaletteWindowController` owns the borderless palette panel and is the sole palette-frame authority.
-- `AuxWindowController` owns Settings, About and Onboarding windows.
+- `AuxWindowController` owns Settings, About, Onboarding and Dynamic Tool windows. Dynamic Tools opt in
+  to per-tool placement and pin preferences in the running channel's defaults; other windows are unchanged.
 - `DialogController` owns confirmations and reports; HUD controllers own transient feedback.
 
 `RootPaletteView` is the palette chrome and keyboard router. Each `PaletteScreen` owns its visible row
 order, rendering and row actions. A flat selection indexes that screen's `rows`, including leading
-calculator or AI cards, so highlight and activation share one source of truth.
+calculator card, so highlight and activation share one source of truth.
 
 The app forces `.darkAqua`; the Liquid Glass surface is tuned only for that appearance.
 

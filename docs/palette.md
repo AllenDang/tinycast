@@ -13,10 +13,9 @@ UUID) so the SwiftUI search field re-focuses. `RootPaletteView` switches its con
 - `.clipboard` → `ClipboardList` + preview
 - `.calculatorHistory` → `CalculatorHistoryList`
 - `.uninstall` → `UninstallList` (see [uninstall.md](uninstall.md))
-- `.aiCommand` → `AICommandScreen`
 
-Clipboard and Calculator History are sub-screens reached from the launcher. Uninstall and AI
-commands are entered only from their own flows and remain outside the Tab cycle.
+Clipboard and Calculator History are sub-screens reached from the launcher. Uninstall is entered
+only from its own flow and remains outside the Tab cycle.
 
 The flat `selection` index is the single source of truth for highlight / activation and **must always
 match the visible row order**, including the inline calculator card at index 0 when present (see
@@ -92,32 +91,21 @@ not inferred) — which is exactly why the SwiftUI binding it presumably backs s
 
 ## Search field input freeze
 
-Two situations leave the search field mounted and focused with nothing useful for typing to do, and
-both read as inert without **ever resigning first responder** — resigning makes the `NSTextField`
-swap between its field-editor and cell rendering, shifting the text / placeholder a point or two, so
-focus stays put:
-
-- A footer popover menu (⌘K Actions / app menu) is open — the field is a search field, but the menu
-  owns the keyboard.
-- The palette is showing `.aiCommand` — `AICommandSession.begin` already captured the query that
-  matched the command as its `input` before the request went out, so editing the field afterwards
-  (loading or answered) would change what's on screen without changing what the request already ran
-  on (see [ai-commands.md](ai-commands.md#the-screen-loading--answer-never-mid-keystroke)).
+When a footer popover menu (⌘K Actions / app menu) is open, it owns the keyboard without the search
+field **ever resigning first responder**. Resigning would swap `NSTextField` from field-editor to
+cell rendering and shift the text and placeholder a point or two.
 
 Input is frozen instead:
 
-- `RootPaletteView` mirrors `showActions || showAppMenu || vm.mode == .aiCommand` into
-  `PaletteState.searchFieldFrozen`, whose `didSet` fires `onSearchFieldFrozenChanged`.
-- `PalettePanel.sendEvent` then swallows text-editing keystrokes while `searchFieldFrozen` (letting
-  ⌘/⌥ chords and menu-nav keys — also needed by `.aiCommand`'s own ↵/Esc — through to SwiftUI
-  `onKeyPress`).
+- `RootPaletteView` mirrors whether a menu is open into `PaletteState.searchFieldFrozen`, whose
+  `didSet` fires `onSearchFieldFrozenChanged`.
+- `PalettePanel.sendEvent` swallows text-editing keystrokes while `searchFieldFrozen`, letting
+  ⌘/⌥ chords and menu navigation through to SwiftUI `onKeyPress`.
 - The caret is hidden by clearing SwiftUI's **own** live field editor's `insertionPointColor`. SwiftUI
   force-casts its field editor to a private subclass, so vending a custom one crashes — only the
   existing one can be tuned.
-- The same call collapses whatever selection range the editor was last left with — carried over from
-  the click or ↵ that opened the menu or fired the AI request — to a bare caret at the end of the
-  text. A frozen field has nothing left to select against; without this it would sit there with the
-  whole query highlighted for as long as the freeze lasts.
+- The same call collapses the editor's selection to a caret at the end of the text, so the frozen
+  field does not sit with the whole query highlighted.
 
 ## Focus restoration (load-bearing)
 

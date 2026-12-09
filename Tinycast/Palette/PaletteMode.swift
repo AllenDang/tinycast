@@ -6,7 +6,6 @@ enum PaletteMode: String, CaseIterable, Identifiable {
     case clipboard
     case calculatorHistory
     case uninstall
-    case aiCommand
 
     var id: String { rawValue }
     var systemImage: String {
@@ -15,7 +14,6 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .clipboard: return "doc.on.doc"
         case .calculatorHistory: return "plus.forwardslash.minus"
         case .uninstall: return "trash"
-        case .aiCommand: return AICommand.sfSymbol
         }
     }
     var placeholder: String {
@@ -24,7 +22,6 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .clipboard: return "Type to filter entries…"
         case .calculatorHistory: return "Do math, convert units, or search your past calculations…"
         case .uninstall: return "Filter files and folders by name…"
-        case .aiCommand: return "Press ↵ to copy the result…"
         }
     }
 }

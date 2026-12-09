@@ -26,8 +26,8 @@ struct DynamicToolsSettingsView: View {
                     ForEach(coordinator.sessions) { session in
                         SettingsRow(title: session.tool.manifest.name, subtitle: session.isConnected ? "Connected" : "Exited",
                             systemImage: DynamicToolManifest.symbol, tint: .mint) {
-                            Button("Open") { coordinator.show(session) }
-                                .accessibilityLabel("Reopen \(session.tool.manifest.name)")
+                            Button("Show") { coordinator.show(session) }
+                                .accessibilityLabel("Show \(session.tool.manifest.name)")
                             Button(session.isConnected ? "End Session" : "Remove Session", role: .destructive) {
                                 Task { await coordinator.end(session) }
                             }

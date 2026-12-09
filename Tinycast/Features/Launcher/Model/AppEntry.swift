@@ -59,6 +59,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     let kind: Kind
     /// Secondary names ranked below the display name.
     var alternateNames: [String] = []
+    var dynamicToolKeyword: String?
     /// `CFBundleExecutable`, matched literally as a last resort. Applications only.
     var executableName: String?
 
@@ -67,8 +68,15 @@ struct AppEntry: Identifiable, Hashable, Sendable {
 
     var searchFields: SearchFields {
         SearchFields(
-            names: [name], alternateNames: alternateNames,
+            names: [name], alternateNames: dynamicToolKeyword.map { alternateNames + [$0] } ?? alternateNames,
             bundleID: bundleID, executableName: executableName)
+    }
+
+    func toolInvocation(query: String) -> DynamicToolInvocation? {
+        guard kind == .dynamicTool, let keyword = dynamicToolKeyword,
+            let invocation = DynamicToolInvocation(query: query), invocation.keyword == keyword
+        else { return nil }
+        return invocation
     }
 
     var kindLabel: String { kind.descriptor.label }

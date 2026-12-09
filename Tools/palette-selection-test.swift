@@ -43,33 +43,21 @@ struct PaletteRowIndexTests {
     }
 
     static func expectLauncherShapes() {
-        let empty = LauncherSelectableLayout(leading: nil, functionCount: 0, appCount: 0)
+        let empty = LauncherSelectableLayout(functionCount: 0, appCount: 0)
         expect(empty.slots.isEmpty, "an empty launcher has no selectable slots")
 
         let calc = LauncherSelectableLayout(
-            leading: .calculator, functionCount: 0, appCount: 2)
+            hasCalculator: true, functionCount: 0, appCount: 2)
         expect(
-            calc.slots == [.leading(.calculator), .app(0), .app(1)],
+            calc.slots == [.calculator, .app(0), .app(1)],
             "a calculator card leads the app results")
 
-        let aiReady = LauncherSelectableLayout(
-            leading: .aiReady, functionCount: 0, appCount: 2)
-        expect(
-            aiReady.slots == [.leading(.aiReady), .app(0), .app(1)],
-            "a ready AI card leads the app results")
-
-        let aiPending = LauncherSelectableLayout(
-            leading: .aiPending, functionCount: 0, appCount: 1)
-        expect(
-            aiPending.slots == [.leading(.aiPending), .app(0)],
-            "a pending AI hint leads the app results")
-
-        let functions = LauncherSelectableLayout(leading: nil, functionCount: 2, appCount: 2)
+        let functions = LauncherSelectableLayout(functionCount: 2, appCount: 2)
         expect(
             functions.slots == [.function(0), .function(1), .app(0), .app(1)],
             "function suggestions lead app results when the incomplete expression has no card")
 
-        let queryResults = LauncherSelectableLayout(leading: nil, functionCount: 0, appCount: 3)
+        let queryResults = LauncherSelectableLayout(functionCount: 0, appCount: 3)
         expect(
             queryResults.slots == [.app(0), .app(1), .app(2)],
             "query results preserve the ranked flat app order")
@@ -77,7 +65,7 @@ struct PaletteRowIndexTests {
         let sectionCounts = [2, 3, 1, 2, 1, 2, 1, 1, 2]
         let sectionIndex = PaletteRowIndex(sectionCounts: sectionCounts)
         let sectioned = LauncherSelectableLayout(
-            leading: nil, functionCount: 0, appCount: sectionIndex.count)
+            functionCount: 0, appCount: sectionIndex.count)
         expect(
             sectioned.slots == (0..<15).map(LauncherSelectableSlot.app),
             "Favorites and all eight kind sections preserve the flat AppIndex order")

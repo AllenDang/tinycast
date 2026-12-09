@@ -1,7 +1,7 @@
 ## Project
 
 Tinycast is a native macOS menu-bar launcher (a minimal Raycast): fuzzy app launcher, global +
-per-app hotkeys, a text/image clipboard history, an inline calculator, and AI commands. SwiftUI +
+per-app hotkeys, a text/image clipboard history, an inline calculator, and dynamic tools. SwiftUI +
 AppKit, runs as an accessory (no Dock icon, `LSUIElement`). Targets **macOS 26+** (Liquid Glass) and
 builds with the **Xcode 26** toolchain.
 
@@ -62,17 +62,17 @@ Full detail: [`docs/architecture.md`](docs/architecture.md).
   `AuxWindowController`. SwiftUI `Settings` / `Window` scenes are deliberately avoided (unreliable for
   accessory apps).
 - **Subsystems:** [palette](docs/palette.md) · [launcher & fuzzy match](docs/launcher.md) ·
-  [calculator](docs/calculator.md) · [clipboard](docs/clipboard.md) · [AI commands](docs/ai-commands.md) ·
+  [calculator](docs/calculator.md) · [clipboard](docs/clipboard.md) · [dynamic tools](docs/dynamic-tools-proposal.md) ·
   [window management](docs/window-management.md) ·
   [hotkeys](docs/hotkeys.md) · [uninstall](docs/uninstall.md) ·
   [Raycast import](docs/raycast-import.md) · [UI & design system](docs/ui.md).
 
 ## Intentional feature retirement
 
-Emoji, Snippets and Quicklinks are retired end-to-end. Do not restore their product routes or stores.
-Only bounded backup compatibility and explicit legacy cleanup identification remain. AI owns its pure
-`AIPromptTemplateEngine`; its existing prompt outputs are preserved without snippet storage, text
-injection or Quicklinks URL expansion. `Tools/ai-prompt-template-test.swift` tests the shipped engine.
+Emoji, Snippets, Quicklinks and built-in AI Commands are retired end-to-end. Do not restore their
+product routes or stores. Only bounded backup compatibility and explicit legacy cleanup identification
+remain for Emoji, Snippets and Quicklinks. The host neither reads nor deletes old AI preferences or
+Keychain items. Dynamic Tools and their authoring assets are independent of built-in AI Commands.
 
 Legacy cleanup is an explicit Settings → General gesture through the AppCore-owned coordinator and
 DialogController, never a startup prompt or deletion. Only the running bundle identifier is targeted;
@@ -175,16 +175,6 @@ Never break these without an explicit task to do so.
   **cacheless** `URLSession` (`.ephemeral`, `urlCache = nil`), never `URLSession.shared` — a cacheable
   response would leave a second copy in the on-disk `URLCache` that opting out doesn't delete.
   `CurrencyRateStore` is the reference implementation — follow it rather than inventing a second shape.
-- **AI Commands mirror that shape for a one-shot request instead of a poll.** `AIProviderStore` ships
-  off and keeps its `isEnabled` flag off `AppSettings` for the same backup-safety reason, but there is
-  no refresh loop to start or stop — only the one request Enter fires — so consent is instead
-  re-checked by the launcher card's own keyword recognizer, by `AICommandCoordinator.begin` right
-  before the request goes out, and by `AICommandSession`'s task on both sides of its `await`. `AIChatClient`
-  fetches on the same cacheless `.ephemeral` session. The API key is the first secret Tinycast has ever
-  persisted, so it goes through `Features/AI/Service/AIKeychain.swift` (`Security.framework`, service scoped to
-  `Bundle.main.bundleIdentifier` like every other channel-isolated store) instead of `UserDefaults` or
-  a settings file; the base URL and model aren't secrets and stay in plain `UserDefaults` beside the
-  consent flag. See [ai-commands.md](docs/ai-commands.md).
 - **Settings backups stay an explicit hand-written mirror.**
   `Features/Settings/SettingsKeys.swift` and `Features/Backup/Model/SettingsData.swift` stay
   Foundation-only for `Tools/settings-backup-test.swift`. Every `AppSettingsKey` must map to one

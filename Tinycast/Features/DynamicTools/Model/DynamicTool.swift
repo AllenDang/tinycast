@@ -34,6 +34,22 @@ struct DynamicToolManifest: Decodable, Equatable, Sendable {
     }
 }
 
+struct DynamicToolInvocation {
+    let keyword: String
+    let argument: String
+
+    init?(query: String) {
+        let query = query.drop(while: \.isWhitespace)
+        guard let separator = query.firstIndex(where: \.isWhitespace) else { return nil }
+        let keyword = String(query[..<separator])
+        guard DynamicToolManifest.isIdentifier(keyword) else { return nil }
+        let argument = query[separator...].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !argument.isEmpty else { return nil }
+        self.keyword = keyword.lowercased()
+        self.argument = argument
+    }
+}
+
 struct DynamicTool: Equatable, Identifiable, Sendable {
     let manifest: DynamicToolManifest
     let directory: URL

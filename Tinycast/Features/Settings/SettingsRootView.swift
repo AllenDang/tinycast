@@ -23,14 +23,13 @@ struct SettingsRootView: View {
                 case .systemSettings: SystemSettingsSettingsView()
                 case .systemActions: SystemActionsSettingsView()
                 case .commands: CommandsSettingsView()
-                case .aiCommands: AICommandsSettingsView()
+                case .dynamicTools: DynamicToolsSettingsView()
                 case .windowManagement: WindowManagementSettingsView()
                 case .clipboard: ClipboardSettingsView()
                 case .permissions: PermissionsSettingsView()
                 case .backup: BackupSettingsView()
                 case .miscellaneous: CalculatorSettingsView()
                 case .about: AboutView()
-                case .dynamicTools: DynamicToolsSettingsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

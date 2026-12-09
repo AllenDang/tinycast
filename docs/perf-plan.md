@@ -51,7 +51,7 @@ For "p": 313 → ~200 candidates → 1.5x fewer.
 
 **Changes:**
 
-- `Features/Launcher/UI/LauncherList.swift`: add `Memo` keyed on `(results, favoriteCount, showSections, funcSuggestions, calc, ai, aiPending)`
+- `Features/Launcher/UI/LauncherList.swift`: add `Memo` keyed on `(results, favoriteCount, showSections, funcSuggestions, calc)`
 
 ## Implementation Order
 

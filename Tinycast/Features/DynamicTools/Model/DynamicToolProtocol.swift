@@ -29,7 +29,7 @@ enum DynamicToolValue: Codable, Equatable, Sendable {
 }
 
 struct DynamicToolEvent: Encodable, Sendable {
-    enum Kind: String, Encodable { case hello, activate, select, change, loadMore }
+    enum Kind: String, Encodable { case hello, activate, select, change, loadMore, close }
 
     let type: Kind
     var version: Int?
@@ -37,8 +37,16 @@ struct DynamicToolEvent: Encodable, Sendable {
     var source: String?
     var row: String?
     var values: [String: DynamicToolValue]?
+    var argument: String?
 
-    static let hello = Self(type: .hello, version: DynamicToolManifest.protocolVersion)
+    static let close = Self(type: .close)
+
+    static func hello(argument: String?) throws -> Self {
+        guard (argument?.utf8.count ?? 0) <= DynamicToolViewState.maximumInput else {
+            throw DynamicToolError.invalid("The launch argument exceeds 8 KiB.")
+        }
+        return Self(type: .hello, version: DynamicToolManifest.protocolVersion, argument: argument)
+    }
 
     func encoded() throws -> Data {
         var data = try JSONEncoder().encode(self)
@@ -75,12 +83,14 @@ struct DynamicToolUpdate: Decodable, Sendable {
 
 struct DynamicToolMessage: Decodable, Sendable {
     enum Kind: String, Decodable, Sendable { case view, update, batch }
-    private enum CodingKeys: String, CodingKey { case type, version, revision, components, updates }
+    private enum CodingKeys: String, CodingKey { case type, version, revision, components, updates, followBottom, footer }
 
     let type: Kind
     let version: Int?
     let revision: Int
     let components: [DynamicToolComponent]?
+    let followBottom: Bool?
+    let footer: String?
     let updates: [DynamicToolUpdate]?
 
     init(from decoder: Decoder) throws {
@@ -89,6 +99,11 @@ struct DynamicToolMessage: Decodable, Sendable {
         version = try container.decodeIfPresent(Int.self, forKey: .version)
         revision = try container.decode(Int.self, forKey: .revision)
         components = try container.decodeIfPresent([DynamicToolComponent].self, forKey: .components)
+        followBottom = try container.decodeIfPresent(Bool.self, forKey: .followBottom)
+        footer = try container.decodeIfPresent(String.self, forKey: .footer)
+        guard type == .view || (!container.contains(.followBottom) && !container.contains(.footer)) else {
+            throw DynamicToolError.invalid("Only a view can set followBottom or footer.")
+        }
         updates = type == .update ? [try DynamicToolUpdate(from: decoder)]
             : try container.decodeIfPresent([DynamicToolUpdate].self, forKey: .updates)
     }

@@ -98,8 +98,8 @@ also precomputes localized name order when entries change. Stable per-query sort
 scores, preserving the same alphabetical tie order without repeated localized comparisons.
 
 The palette caches a complete query/result/card snapshot. Action availability does not allocate a
-menu; actual menu content is built when needed. List caches include the current calculator and AI
-payloads, not merely their presence. See [launcher-performance.md](launcher-performance.md) for the
+menu; actual menu content is built when needed. List caches include the current calculator result,
+not merely its presence. See [launcher-performance.md](launcher-performance.md) for the
 isolated real-UI harness, measurement boundaries and before/after results.
 
 ## System actions

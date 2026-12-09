@@ -17,13 +17,16 @@ final class LauncherUITests: XCTestCase {
             app.launchEnvironment["TINYCAST_UI_METRICS_PATH"] = reportURL.path
             if name.contains("DynamicTool") {
                 let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                app.launchEnvironment["TINYCAST_UI_TOOLS_PATH"] = project.appendingPathComponent("Examples/DynamicTools").path
+                let usesFixtures = name.contains("FollowsChat") || name.contains("LayoutAlignment")
+                let fixtures = usesFixtures ? "Tools/Fixtures" : "Examples/DynamicTools"
+                app.launchEnvironment["TINYCAST_UI_TOOLS_PATH"] = project.appendingPathComponent(fixtures).path
             }
+            if name.contains("LaunchArgument") { app.launchEnvironment["TINYCAST_UI_MODE"] = "tool-launcher" }
             if name.contains("CompactExpansion") { app.launchEnvironment["TINYCAST_UI_MODE"] = "compact" }
             if name.contains("ClipboardOpening") { app.launchEnvironment["TINYCAST_UI_MODE"] = "clipboard" }
             app.launch()
             app.activate()
-            if !name.contains("DynamicTool") {
+            if !name.contains("DynamicTool") || name.contains("LaunchArgument") {
                 XCTAssertTrue(search.waitForExistence(timeout: 10))
                 search.click()
             }
@@ -78,6 +81,14 @@ final class LauncherUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(frame.minY, search.frame.maxY)
     }
 
+    func testCopyAuthoringPathFromLauncher() {
+        replaceQuery("复制小工具资料路径")
+        assertResult("Copy Dynamic Tool Authoring Path")
+        app.typeKey(.return, modifierFlags: [])
+        assertResult("Copied authoring guide path")
+        XCTAssertFalse(search.exists)
+    }
+
     func testDynamicToolRendersBackendViewAndStreamsText() {
         let open = app.buttons["Open Ask (Offline Demo)"]
         XCTAssertTrue(open.waitForExistence(timeout: 10))
@@ -105,8 +116,103 @@ final class LauncherUITests: XCTestCase {
         toolWindow.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(toolWindow.waitForNonExistence(timeout: 5))
         XCTAssertFalse(send.exists)
-        let reopen = app.windows["Settings"].buttons["Reopen Ask (Offline Demo)"]
-        XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+        let show = app.windows["Settings"].buttons["Show Ask (Offline Demo)"]
+        XCTAssertTrue(show.waitForNonExistence(timeout: 5))
+        open.click()
+        XCTAssertTrue(question.waitForExistence(timeout: 8))
+        XCTAssertEqual(question.value as? String, "")
+        XCTAssertFalse(answer.exists)
+    }
+
+    func testDynamicToolLaunchArgumentStartsAsk() {
+        replaceQuery("ask 今天天气如何")
+        assertResult("Ask (Offline Demo)")
+        app.typeKey(.return, modifierFlags: [])
+        let window = app.windows["Ask (Offline Demo)"]
+        let question = window.textFields["tool-input-question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8), window.debugDescription)
+        XCTAssertTrue(window.staticTexts["今天天气如何"].waitForExistence(timeout: 5))
+        let answer = window.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "in several updates.")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 8))
+    }
+
+    func testDynamicToolLayoutAlignmentUsesAvailableSpace() {
+        let open = app.buttons["Open Layout Alignment"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let window = app.windows["Layout Alignment"]
+        let scroll = window.scrollViews.firstMatch
+        let left = window.buttons["tool-action-left"]
+        let center = window.buttons["tool-action-center"]
+        let right = window.buttons["tool-action-right"]
+        XCTAssertTrue(right.waitForExistence(timeout: 8), window.debugDescription)
+        XCTAssertLessThan(left.frame.midX, center.frame.midX)
+        XCTAssertLessThan(center.frame.midX, right.frame.midX)
+        XCTAssertEqual(center.frame.midX, scroll.frame.midX, accuracy: 3)
+
+        let first = window.buttons["tool-action-first"]
+        let last = window.textFields["tool-input-last"]
+        XCTAssertTrue(last.exists)
+        XCTAssertEqual(first.frame.maxY, last.frame.maxY, accuracy: 3)
+        XCTAssertEqual(last.frame.maxX, right.frame.maxX, accuracy: 3)
+        XCTAssertEqual(last.frame.width, 180, accuracy: 3)
+    }
+
+    func testDynamicToolFollowsChatUntilUserScrollsUp() {
+        let open = app.buttons["Open Scrolling Chat"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let window = app.windows["Scrolling Chat"]
+        let scroll = window.scrollViews.firstMatch
+        let top = window.buttons["tool-action-top"]
+        let bottom = window.buttons["tool-action-tail"]
+        let append = window.buttons["tool-action-next"]
+        XCTAssertTrue(append.wait(for: \.isHittable, toEqual: true, timeout: 8), window.debugDescription)
+        XCTAssertTrue(bottom.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(top.isHittable)
+        let footerFrame = append.frame
+
+        append.click()
+        XCTAssertTrue(window.staticTexts["Reply 1 complete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(bottom.wait(for: \.isHittable, toEqual: true, timeout: 5))
+
+        scroll.scroll(byDeltaX: 0, deltaY: 6000)
+        XCTAssertTrue(top.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(bottom.isHittable)
+        XCTAssertEqual(append.frame, footerFrame)
+        append.click()
+        XCTAssertTrue(window.staticTexts["Reply 2 complete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(top.isHittable)
+        XCTAssertFalse(bottom.isHittable)
+
+        scroll.scroll(byDeltaX: 0, deltaY: -6000)
+        XCTAssertTrue(bottom.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(append.frame, footerFrame)
+        append.click()
+        XCTAssertTrue(window.staticTexts["Reply 3 complete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(bottom.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    func testDynamicToolPinSurvivesClosingAndReopening() {
+        let title = "Ask (Offline Demo)"
+        let settings = app.windows["Settings"]
+        let open = settings.buttons["Open " + title]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let window = app.windows[title]
+        let pin = window.descendants(matching: .any)["aux-window.pin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 8))
+        XCTAssertEqual(pin.label, "Pin Window on Top")
+        pin.click()
+        XCTAssertEqual(pin.label, "Unpin Window")
+        window.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(window.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(settings.buttons["Show " + title].waitForNonExistence(timeout: 5))
+        open.click()
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        XCTAssertEqual(pin.label, "Unpin Window")
+        pin.click()
+        XCTAssertEqual(pin.label, "Pin Window on Top")
     }
 
     func testDynamicToolV2RendersFormAndKeepsDraftAcrossLayoutChanges() throws {

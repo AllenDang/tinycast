@@ -16,12 +16,13 @@ final class DynamicToolSession: Identifiable {
 
     init(tool: DynamicTool) { self.tool = tool }
 
-    func connect() {
+    func connect(argument: String? = nil) {
         do {
+            let hello = try DynamicToolEvent.hello(argument: argument)
             let process = try DynamicToolProcess(tool: tool)
             transport = process
             isConnected = true
-            try process.send(.hello)
+            try process.send(hello)
             deadline = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
                 if !Task.isCancelled { self?.disconnect(notice: "The tool did not send its view within five seconds.") }
@@ -86,15 +87,26 @@ final class DynamicToolSession: Identifiable {
         }
     }
 
+    func close() {
+        let process = transport
+        resetTransport()
+        process?.close()
+    }
+
     func disconnect(notice: String? = nil) {
-        cancelSearches()
-        transport?.terminate()
+        let process = transport
+        resetTransport()
+        process?.terminate()
+        self.notice = notice.map { String($0.prefix(500)) }
+    }
+
+    private func resetTransport() {
         transport = nil
+        cancelSearches()
         reader?.cancel()
         reader = nil
         deadline?.cancel()
         deadline = nil
         isConnected = false
-        self.notice = notice.map { String($0.prefix(500)) }
     }
 }

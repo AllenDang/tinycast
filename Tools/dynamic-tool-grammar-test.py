@@ -52,6 +52,22 @@ def check_casebook(validate):
         {"id": "pic", "type": "image", "image": "AA=="},
     ]
     validate("backend-line", line({"type": "view", "version": 2, "revision": 1, "components": components}))
+    laid_out = [
+        {"id": "bar", "type": "row", "children": ["gap", "reply"], "layout": {
+            "verticalAlignment": "firstTextBaseline", "distribution": "trailing", "spacing": "sm"}},
+        {"id": "gap", "type": "spacer", "layout": {"minWidth": 12}},
+        {"id": "reply", "type": "markdown", "layout": {"alignment": "trailing", "textAlignment": "leading",
+            "padding": "sm", "paddingHorizontal": "lg", "paddingVertical": "xs",
+            "width": "fit", "minWidth": 80, "maxWidth": 360, "minHeight": 24}},
+    ]
+    view = {"type": "view", "version": 2, "revision": 1, "components": laid_out}
+    validate("backend-line", line(view))
+    laid_out[-1]["layout"]["alignment"] = "up"
+    validate("backend-line", line(view), False)
+    validate("backend-line", line({"type": "view", "version": 2, "revision": 1, "followBottom": True,
+                                   "footer": "section", "components": components}))
+    validate("backend-line", line({"type": "view", "version": 2, "revision": 1, "followBottom": "true",
+                                   "components": components}), False)
     validate("backend-line", line({"type": "batch", "revision": 1, "updates": [
         {"target": "list", "op": "append", "rows": [tile]},
         {"target": "list", "op": "replace", "emptyText": "Done", "hasMore": False},
@@ -99,13 +115,24 @@ def main():
         activate = line({"type": "activate", "revision": 1, "source": "send", "values": {"message": "你好"}})
         validate("host-event", hello)
         validate("host-event", activate)
-        example_run = subprocess.run([example / "echo.py"], input=hello + activate, capture_output=True,
+        close = line({"type": "close"})
+        validate("host-event", close)
+        validate("host-event", line({"type": "close", "revision": 1}), False)
+        example_run = subprocess.run([example / "echo.py"], input=hello + activate + close, capture_output=True,
                                      text=True, check=True, timeout=5)
         messages = example_run.stdout.splitlines()
         assert len(messages) == 2
         for message in messages:
             validate("backend-line", message + "\n")
         assert json.loads(messages[1])["updates"][1]["text"] == "你好"
+        argument = '你好  "Tinycast"'
+        hello_with_arg = line({"type": "hello", "version": 2, "argument": argument})
+        validate("host-event", hello_with_arg)
+        validate("host-event", line({"type": "hello", "version": 2, "argument": 7}), False)
+        echo = subprocess.run([example / "echo.py"], input=hello_with_arg, capture_output=True,
+                              text=True, check=True, timeout=5)
+        validate("backend-line", echo.stdout)
+        assert json.loads(echo.stdout)["components"][-1]["text"] == argument
         check_casebook(validate)
     print("All authoring grammars and the executable Echo example passed.")
 

@@ -25,12 +25,14 @@ enum Paster {
         write(item, store: store)
     }
 
-    @MainActor
-    static func copyPlainText(_ text: String) {
+    @MainActor @discardableResult
+    static func copyPlainText(_ text: String, skipHistory: Bool = false) -> Bool {
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string) else { return false }
+        if skipHistory, !item.setData(Data(), forType: ClipboardMonitor.internalType) { return false }
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.declareTypes([.string], owner: nil)
-        pb.setString(text, forType: .string)
+        return pb.writeObjects([item])
     }
 
     @MainActor @discardableResult

@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let hello: Value = serde_json::from_str(&line?)?;
-    if hello != json!({"type":"hello", "version":2}) {
+    if hello["type"] != "hello" || hello["version"] != 2 {
         return Ok(());
     }
     let records = [

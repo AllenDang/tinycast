@@ -20,6 +20,17 @@ xcodebuild -project Tinycast.xcodeproj -scheme TinycastUITests -configuration UI
     -resultBundlePath /tmp/tinycast-ui-results.xcresult test
 ```
 
+When invoking from SSH, an automation agent, or a `Background` launchd session, use the Aqua runner:
+
+```sh
+Tools/run-ui-tests.sh -only-testing:TinycastUITests/LauncherUITests/testDynamicToolRendersBackendViewAndStreamsText
+```
+
+The script starts a temporary LaunchAgent in the current user's `gui/<uid>` domain, uses ad-hoc
+signing for the isolated test channel, and prints the log and result bundle paths. It does not change
+system permissions. Starting `xcodebuild test` directly from `Background` can fail before XCTest
+gets to execute any test method (including `IDELaunchServicesLauncher: childPID > 0`).
+
 Use a fresh result-bundle path each run. A logged-in, unlocked macOS desktop and permission to
 run UI automation are required. Do not type, move the pointer, change focus or switch apps during
 a run. UI tests are deliberately not part of headless pull-request CI.
@@ -90,9 +101,7 @@ Interrupted, failed and profiler-attached runs are excluded.
   discarded subsequence scoring. Thirty thousand seeded Unicode/multi-field cases compare the
   normalized scorer with the unchanged reference path.
 - Reuse a complete launcher snapshot across row-count, selection, content and footer reads, with
-  query, results and actual calculator/AI payloads in the cache key.
-- Resolve the matching AI command before checking its provider instead of validating every command
-  repeatedly. Consent and provider/model availability remain checked.
+  query, results and the calculator result in the cache key.
 - Check action availability without allocating the closed menu. Cache storage is reference-based,
   so populating it does not publish a SwiftUI State mutation. Card payloads invalidate list caches.
 - Skip unchanged app-row bodies while preserving hover state and current activation closures.

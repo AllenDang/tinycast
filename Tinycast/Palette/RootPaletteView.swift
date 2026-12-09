@@ -3,7 +3,6 @@ import SwiftUI
 struct RootPaletteView: View {
     @Environment(PaletteCoordinator.self) private var paletteCoordinator
     @Environment(LauncherCoordinator.self) private var launcherCoordinator
-    @Environment(AICommandCoordinator.self) private var aiCoordinator
     @Environment(CalculatorCoordinator.self) private var calculatorCoordinator
     @Environment(ClipboardCoordinator.self) private var clipboardCoordinator
     @Environment(UninstallCoordinator.self) private var uninstallCoordinator
@@ -15,9 +14,6 @@ struct RootPaletteView: View {
     @Environment(CalculatorHistoryStore.self) private var calcHistory
     @Environment(CurrencyRateStore.self) private var currencyRates
     @Environment(UninstallSession.self) private var uninstall
-    @Environment(AICommandStore.self) private var aiCommands
-    @Environment(AIProviderStore.self) private var aiProvider
-    @Environment(AICommandSession.self) private var aiCommandSession
     @Environment(AppSettings.self) private var settings
     #if UI_TESTING
     @Environment(LauncherInputMetrics.self) private var inputMetrics
@@ -33,24 +29,14 @@ struct RootPaletteView: View {
 
     private var launcherScreen: LauncherScreen {
         let query = vm.query
-        let calc = CalcMemo.evaluate(query, currency: currencyRates.source)
-        var aiReady: AICommandMatch?
-        var aiPending: AICommand?
-        if calc == nil, vm.aiConfigured, aiProvider.isEnabled {
-            if let match = AICommand.firstMatch(in: aiCommands.commands, query: query) {
-                if aiProvider.isCommandConfigured(match.command) { aiReady = match }
-            } else if let command = AICommand.pendingKeyword(in: aiCommands.commands, query: query),
-                aiProvider.isCommandConfigured(command) {
-                aiPending = command
-            }
-        }
-        let input = LauncherScreen.Input(
-            query: query, results: appIndex.orderedResults(query: query, visibility: visibility, favorites: favorites),
-            calc: calc, aiReady: aiReady, aiPending: aiPending)
+        let results = appIndex.orderedResults(query: query, visibility: visibility, favorites: favorites)
+        let isToolInvocation = results.first?.toolInvocation(query: query) != nil
+        let calc = isToolInvocation ? nil : CalcMemo.evaluate(query, currency: currencyRates.source)
+        let input = LauncherScreen.Input(query: query, results: results, calc: calc)
         let snapshot = launcherMemo.value(for: input) { LauncherScreen.Snapshot(input: input) }
         return LauncherScreen(
             appIndex: appIndex, favorites: favorites, visibility: visibility, snapshot: snapshot,
-            launcher: launcherCoordinator, aiCoordinator: aiCoordinator,
+            launcher: launcherCoordinator,
             calculatorCoordinator: calculatorCoordinator,
             paletteCoordinator: paletteCoordinator,
             vm: vm, running: selectionIsRunning, openActions: openActions)
@@ -64,8 +50,6 @@ struct RootPaletteView: View {
             return UninstallScreen(
                 session: uninstall, coordinator: uninstallCoordinator, vm: vm,
                 openActions: openActions)
-        case .aiCommand:
-            return AICommandScreen(session: aiCommandSession, coordinator: aiCoordinator)
         case .clipboard:
             return ClipboardScreen(
                 store: store, coordinator: clipboardCoordinator, vm: vm,
@@ -86,7 +70,7 @@ struct RootPaletteView: View {
 
     private var menuOpen: Bool { (showActions && actionsMenuAvailable) || showAppMenu }
 
-    private var searchFieldFrozen: Bool { menuOpen || vm.mode == .aiCommand }
+    private var searchFieldFrozen: Bool { menuOpen }
 
     private var actionsContent: PopoverMenuContent? { screen.actions(at: selection) }
 
@@ -188,8 +172,6 @@ struct RootPaletteView: View {
             scroll = ScrollIntent(kind: .top)
             // Every way out of the Uninstall screen: back chevron, bare backspace, a fresh summon.
             if vm.mode != .uninstall { uninstall.cancel() }
-            // Same for a half-filled argument form: leaving the screen abandons the pending open.
-            if vm.mode != .aiCommand { aiCoordinator.cancel() }
             vm.searchFieldFrozen = searchFieldFrozen
         }
         .onChange(of: vm.resetToken) {
@@ -267,11 +249,6 @@ struct RootPaletteView: View {
         .onKeyPress(.escape) {
             if showActions || showAppMenu {
                 closeMenus()
-                return .handled
-            }
-            if vm.mode == .aiCommand {
-                aiCoordinator.cancel()
-                vm.prepare(mode: .launcher)
                 return .handled
             }
             paletteCoordinator.hidePalette()

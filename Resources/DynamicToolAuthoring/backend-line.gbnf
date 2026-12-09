@@ -1,7 +1,7 @@
 # Tinycast Dynamic Tools v2: one canonical backend-to-host JSON line.
 # A grammar cannot know a target's kind, the active revision or the layout graph.
 root ::= ws (view | update | batch) ws ("\r"? "\n")?
-view ::= "{" ws kind "\"view\"" comma "\"version\"" colon "2" revision-field comma "\"components\"" colon "[" ws component (comma component){0,47} ws "]" ws "}"
+view ::= "{" ws kind "\"view\"" comma "\"version\"" colon "2" revision-field (comma "\"followBottom\"" colon bool)? (comma "\"footer\"" colon id)? comma "\"components\"" colon "[" ws component (comma component){0,47} ws "]" ws "}"
 update ::= "{" ws kind "\"update\"" revision-field comma patch-body ws "}"
 batch ::= "{" ws kind "\"batch\"" revision-field comma "\"updates\"" colon "[" ws patch (comma patch){0,31} ws "]" ws "}"
 patch ::= "{" ws patch-body ws "}"
@@ -21,7 +21,7 @@ after-empty ::= (comma has-more-field)? after-more
 after-more ::= (comma metadata-field)? after-metadata
 after-metadata ::= (comma image-field)?
 
-component ::= "{" ws id-field comma kind (text-input | date | toggle | picker | stepper | button | markdown | label | progress | divider | section | row | list | grid | table | metadata | image) ws "}"
+component ::= "{" ws id-field comma kind (text-input | date | toggle | picker | stepper | button | markdown | label | progress | divider | section | row | list | grid | table | metadata | image | spacer) (comma layout-field)? ws "}"
 text-input ::= ("\"text\"" | "\"multiline\"" | "\"search\"" | "\"password\"") comma label-field (comma "\"value\"" colon string)? (comma disabled-field)?
 date ::= "\"date\"" comma label-field comma "\"value\"" colon day control-options
 toggle ::= "\"toggle\"" comma label-field (comma "\"value\"" colon bool)? control-options
@@ -33,6 +33,7 @@ markdown ::= "\"markdown\"" (comma label-field)? (comma text-field)?
 label ::= "\"label\"" comma label-field (comma text-field)?
 progress ::= "\"progress\"" (comma label-field)? (comma progress-field)?
 divider ::= "\"divider\""
+spacer ::= "\"spacer\""
 section ::= "\"section\"" (comma label-field)? comma children-field "[" ws id (comma id){0,15} ws "]"
 row ::= "\"row\"" comma children-field "[" ws id (comma id){0,3} ws "]"
 list ::= "\"list\"" (comma label-field)? collection-options (comma "\"rows\"" colon "[" ws (list-item (comma list-item){0,255})? ws "]")?
@@ -41,6 +42,38 @@ table ::= "\"table\"" (comma label-field)? comma "\"tableHeaders\"" colon "[" ws
 collection-options ::= (comma empty-text-field)? (comma has-more-field)? (comma disabled-field)?
 metadata ::= "\"metadata\"" (comma label-field)? (comma metadata-field)?
 image ::= "\"image\"" (comma label-field)? (comma image-field)?
+
+layout-field ::= "\"layout\"" colon "{" ws layout-fields? ws "}"
+layout-fields ::= layout-alignment layout-after-alignment | layout-text-alignment layout-after-textAlignment | layout-vertical-alignment layout-after-verticalAlignment | layout-distribution layout-after-distribution | layout-spacing layout-after-spacing | layout-padding layout-after-padding | layout-padding-horizontal layout-after-paddingHorizontal | layout-padding-vertical layout-after-paddingVertical | layout-width layout-after-width | layout-min-width layout-after-minWidth | layout-max-width layout-after-maxWidth | layout-min-height
+layout-alignment ::= "\"alignment\"" colon horizontal-align
+layout-after-alignment ::= (comma layout-text-alignment)? layout-after-textAlignment
+layout-text-alignment ::= "\"textAlignment\"" colon horizontal-align
+layout-after-textAlignment ::= (comma layout-vertical-alignment)? layout-after-verticalAlignment
+layout-vertical-alignment ::= "\"verticalAlignment\"" colon vertical-align
+layout-after-verticalAlignment ::= (comma layout-distribution)? layout-after-distribution
+layout-distribution ::= "\"distribution\"" colon distribution
+layout-after-distribution ::= (comma layout-spacing)? layout-after-spacing
+layout-spacing ::= "\"spacing\"" colon spacing-token
+layout-after-spacing ::= (comma layout-padding)? layout-after-padding
+layout-padding ::= "\"padding\"" colon spacing-token
+layout-after-padding ::= (comma layout-padding-horizontal)? layout-after-paddingHorizontal
+layout-padding-horizontal ::= "\"paddingHorizontal\"" colon spacing-token
+layout-after-paddingHorizontal ::= (comma layout-padding-vertical)? layout-after-paddingVertical
+layout-padding-vertical ::= "\"paddingVertical\"" colon spacing-token
+layout-after-paddingVertical ::= (comma layout-width)? layout-after-width
+layout-width ::= "\"width\"" colon width-mode
+layout-after-width ::= (comma layout-min-width)? layout-after-minWidth
+layout-min-width ::= "\"minWidth\"" colon layout-size
+layout-after-minWidth ::= (comma layout-max-width)? layout-after-maxWidth
+layout-max-width ::= "\"maxWidth\"" colon layout-size
+layout-after-maxWidth ::= (comma layout-min-height)?
+layout-min-height ::= "\"minHeight\"" colon layout-size
+horizontal-align ::= "\"leading\"" | "\"center\"" | "\"trailing\""
+vertical-align ::= "\"top\"" | "\"center\"" | "\"bottom\"" | "\"firstTextBaseline\"" | "\"lastTextBaseline\""
+distribution ::= "\"equal\"" | "\"leading\"" | "\"center\"" | "\"trailing\"" | "\"spaceBetween\""
+spacing-token ::= "\"none\"" | "\"xs\"" | "\"sm\"" | "\"md\"" | "\"lg\"" | "\"xl\"" | "\"xxl\""
+width-mode ::= "\"fit\"" | "\"fill\""
+layout-size ::= "0" | [1-9] [0-9]{0,3}
 
 kind ::= "\"type\"" colon
 revision-field ::= comma "\"revision\"" colon revision

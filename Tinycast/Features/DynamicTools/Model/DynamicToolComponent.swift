@@ -37,7 +37,36 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
     enum Kind: String, Decodable, Sendable {
         case text, multiline, button, markdown, list, progress
         case label, divider, toggle, picker, stepper, section, row
-        case search, password, date, grid, table, metadata, image
+        case search, password, date, grid, table, metadata, image, spacer
+    }
+
+    struct Layout: Decodable, Equatable, Sendable {
+        enum Horizontal: String, Decodable, Sendable { case leading, center, trailing }
+        enum Vertical: String, Decodable, Sendable { case top, center, bottom, firstTextBaseline, lastTextBaseline }
+        enum Distribution: String, Decodable, Sendable { case equal, leading, center, trailing, spaceBetween }
+        enum Width: String, Decodable, Sendable { case fit, fill }
+        enum Spacing: String, Decodable, Sendable { case none, xs, sm, md, lg, xl, xxl }
+
+        var alignment: Horizontal?
+        var textAlignment: Horizontal?
+        var verticalAlignment: Vertical?
+        var distribution: Distribution?
+        var spacing: Spacing?
+        var padding: Spacing?
+        var paddingHorizontal: Spacing?
+        var paddingVertical: Spacing?
+        var width: Width?
+        var minWidth: Int?
+        var maxWidth: Int?
+        var minHeight: Int?
+
+        func isValid(for type: Kind) -> Bool {
+            (type == .row || (verticalAlignment == nil && distribution == nil))
+                && (spacing == nil || type == .row || type == .section)
+                && (minWidth.map { (0...1600).contains($0) } ?? true)
+                && (maxWidth.map { (1...1600).contains($0) && $0 >= (minWidth ?? 0) } ?? true)
+                && (minHeight.map { (0...800).contains($0) } ?? true)
+        }
     }
 
     let id: String
@@ -59,6 +88,7 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
     var tableHeaders: [String]?
     var metadata: [DynamicToolMetadata]?
     var image: Data?
+    var layout: Layout?
 
     static let maximumImageBytes = 40 * 1024
 
@@ -98,7 +128,7 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
 
     func validate() throws {
         let needsLabel = isInput || type == .button || type == .label
-        let allowsLabel = type != .divider && type != .row
+        let allowsLabel = type != .divider && type != .row && type != .spacer
         let validBounds = type == .stepper ? numberRange != nil : min == nil && max == nil
         guard DynamicToolManifest.isIdentifier(id), label.map(DynamicToolManifest.isLabel) ?? true,
             !needsLabel || label != nil, allowsLabel || label == nil,
@@ -110,7 +140,7 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
             value.map(accepts) ?? true,
             notifyOnChange == nil || isDiscreteInput,
             type != .date || value != nil,
-            validBounds,
+            validBounds, layout.map({ $0.isValid(for: type) }) ?? true,
             (emptyText == nil && hasMore == nil) || isCollection,
             emptyText.map(DynamicToolManifest.isLabel) ?? true
         else { throw invalid }

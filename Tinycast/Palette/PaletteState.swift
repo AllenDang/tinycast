@@ -19,7 +19,6 @@ final class PaletteState {
     @ObservationIgnored var onSearchFieldFrozenChanged: ((Bool) -> Void)?
 
     var isComposing = false
-    var aiConfigured = false
 
     func prepare(mode: PaletteMode) {
         self.mode = mode

@@ -11,9 +11,19 @@ Tinycast 只渲染原生界面、处理显示状态并转发事件；业务数�
 在 `tool.json` 中声明 `"version": 2`。Tinycast 发送 `{"type":"hello","version":2}`，后端应发送
 `{"type":"view","version":2,"revision":1,"components":[...]}`。宿主拒绝其他版本。
 
+若用户以「完整关键词 + 文本」启动，`hello` 带可选字段，例如
+`{"type":"hello","version":2,"argument":"今天天气如何"}`。`argument` 是一整段字符串（最多 8 KiB UTF-8），
+保留内部空格和标点，不按 shell 语法拆分。无参数时省略该字段。后端应检查 `type` / `version`，不要对整个对象做
+等值比较；由工具决定是预填界面还是立即开始任务，并仍需在五秒内发出初始视图。
+
 v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`revision` 是正整数，每次完整视图替换须增大。
 同 ID、同类型的输入在没有显式初值且原值仍合法时保留当前草稿；显式初值会覆盖草稿。布局调整仍使用原窗口。
 后端字段更新不会反过来生成用户事件。
+
+聊天窗口可在 `view` 中设置可选布尔字段 `"followBottom":true`（默认关闭）。新窗口从底部显示，
+后续 Markdown 追加或其他内容增长时，只要用户停在底部附近就继续跟随。向上看历史会暂停，回到底部会恢复。
+可同时在 `view` 中设置 `"footer":"composer"`，指向一个根组件 ID。宿主将该根组件移出滚动区，固定在窗口底部；
+常见做法是用 `section` 容纳输入框和按钮，Markdown 作为另一个根组件留在滚动区。不设置 `footer` 时所有内容照常滚动。
 
 ```json
 {
@@ -56,7 +66,25 @@ v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`
 | `markdown` | 可选 `label`、`text`，支持流式追加 | 可选择文本；不加载外链图片或打开链接 |
 | `progress` | 可选 `label`、`progress`（`0...1`，省略表示不定进度） | 无 |
 | `section`、`row` | `children`，只有 `section` 可提供 `label` | 原生分组或横向布局 |
-| `divider` | 只需 `id`、`type` | 无 |
+| `divider`、`spacer` | 只需 `id`、`type`；可选 `layout` | 分隔线或伸缩空白 |
+
+### 布局与对齐
+
+每个组件可以单独声明 `layout`。不传时保留原样。修改布局时发送更高 `revision` 的完整 `view`，而非 `update`。
+
+| 字段 | 含义 |
+| --- | --- |
+| `alignment` | 组件在可用宽度内的位置：`leading`、`center`、`trailing`。也可给 `section` 的子组件设默认位置。 |
+| `textAlignment` | 文字对齐：`leading`、`center`、`trailing`，不影响组件位置；原生控件仍保留系统约定。 |
+| `verticalAlignment` | 仅 `row`：`top`（默认）、`center`、`bottom`、`firstTextBaseline`、`lastTextBaseline`。 |
+| `distribution` | 仅 `row`：`equal`（默认弹性槽位）、`leading`、`center`、`trailing`（整组靠边或居中）、`spaceBetween`（分开排列）。 |
+| `spacing` | `row` 和 `section` 的子项间距：`none`、`xs`、`sm`、`md`、`lg`、`xl`、`xxl`。 |
+| `padding`、`paddingHorizontal`、`paddingVertical` | 使用同一套间距值，单轴内边距优先于统一内边距。 |
+| `width`、`minWidth`、`maxWidth`、`minHeight` | `fit` 贴合内容，`fill` 填充可用宽度；尺寸为整数点，宽度最多 1600（`maxWidth` 至少 1），最小高度最多 800。 |
+
+例如，聊天消息可以分别用独立的 Markdown 组件展示。给用户消息设置 `alignment: "trailing"`、
+`textAlignment: "leading"` 和 `maxWidth: 380`，在从左到右的界面中即可让消息靠右而文字左对齐。
+横排里也可以用 `spacer` 把相邻控件推向两边。
 
 `list`、`grid` 的行接受 `id`、`title` 和可选 `subtitle`、`symbol`；列表还支持尾部 `accessory` 文本。
 集合为空时显示 `emptyText`（默认 `No results`）；当 `hasMore: true` 时显示 **Load More**，点击发送
@@ -67,6 +95,9 @@ v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`
 大型媒体及 Markdown 内嵌远程图片目前不支持。
 
 ## 事件和更新
+
+关闭工具窗口时，宿主最后发送 `{"type":"close"}` 并关闭 stdin。该事件没有 `revision`、`source` 或 `values`，
+也可能在后端发出第一个 `view` 前到达。后端可保存状态并自行退出；两秒后若仍在运行，宿主会请求终止直接子进程。
 
 `activate`、`select`、`change`、`loadMore` 都带当前 `revision`、组件 `source` 与表单 `values` 快照。
 文本、日期与选项 ID 是 JSON 字符串，开关是布尔，步进值是整数。密码只在显式的按钮 `activate` 里出现；

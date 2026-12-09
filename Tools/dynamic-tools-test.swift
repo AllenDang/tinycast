@@ -45,22 +45,35 @@ struct DynamicToolsTest {
         _ = try partial.append(Data("{".utf8))
         precondition((try? partial.finish()) == nil)
 
+        try checkLaunchInvocation()
+        try checkFollowBottom()
+        try checkLayout()
+        try await checkCloseEvent(root: root, scanner: scanner, template: ask)
         try checkV2State()
         try checkCollections()
 
         let session = DynamicToolSession(tool: try scanner.readPackage(ask))
         session.connect()
         defer { session.disconnect() }
-        try await waitUntil("Python handshake", session: session) { session.state.components.count == 4 }
+        try await waitUntil("Python handshake", session: session) { session.state.footer == "composer" }
         session.edit(.text("Why?"), id: "question")
         session.send(component: "send")
         try await waitUntil("First stream chunk", session: session) {
-            session.state.components.first(where: { $0.id == "answer" })?.text == "**Offline demo.** "
+            session.state.component(id: "answer")?.text?.hasSuffix("**Offline demo.** ") == true
         }
         session.send(component: "stop")
         try await waitUntil("Stop event", session: session) {
             session.state.components.first(where: { $0.id == "answer" })?.text?.contains("Stopped") == true
                 && session.state.components.first(where: { $0.id == "send" })?.disabled == false
+        }
+
+        let launch = DynamicToolInvocation(query: #"  ASK　今天天气如何  "带引号" $HOME  "#)!
+        let launched = DynamicToolSession(tool: try scanner.readPackage(ask))
+        launched.connect(argument: launch.argument)
+        defer { launched.disconnect() }
+        try await waitUntil("Ask auto-starts with launch argument", session: launched) {
+            guard let text = launched.state.component(id: "answer")?.text else { return false }
+            return text.contains(launch.argument) && text.contains("in several updates.")
         }
 
         let gallery = root.appendingPathComponent("Gallery.tinycast-tool", isDirectory: true)
@@ -120,6 +133,115 @@ struct DynamicToolsTest {
             try await waitUntil("Rust row selection", session: rust) { rust.state.components.last?.text?.contains("Desktop") == true }
         }
         print("Dynamic tool manifest, framing, validation and backend tests passed.")
+    }
+
+    @MainActor
+    private static func checkCloseEvent(root: URL, scanner: DynamicToolScanner, template: URL) async throws {
+        let package = root.appendingPathComponent("Close.tinycast-tool", isDirectory: true)
+        try FileManager.default.copyItem(at: template, to: package)
+        let worker = package.appendingPathComponent("ask.py")
+        let marker = package.appendingPathComponent("events.json")
+        try """
+            #!/usr/bin/env python3
+            import json
+            import pathlib
+            import sys
+
+            events = [json.loads(sys.stdin.readline())["type"]]
+            print('{"type":"view","version":2,"revision":1,"components":[{"id":"send","type":"button","label":"Send"}]}', flush=True)
+            for line in sys.stdin:
+                events.append(json.loads(line)["type"])
+            pathlib.Path("events.tmp").write_text(json.dumps(events))
+            pathlib.Path("events.tmp").rename("events.json")
+            """.write(to: worker, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: worker.path)
+        let tool = try scanner.readPackage(package)
+        let session = DynamicToolSession(tool: tool)
+        session.connect()
+        defer { session.disconnect() }
+        try await waitUntil("Close fixture handshake", session: session) { session.state.revision == 1 }
+        session.send(component: "send")
+        session.close()
+        session.close()
+        precondition(!session.isConnected)
+        try await waitUntil("Close and EOF", session: session) { FileManager.default.fileExists(atPath: marker.path) }
+        let events = try JSONDecoder().decode([String].self, from: Data(contentsOf: marker))
+        precondition(events == ["hello", "activate", "close"])
+        try FileManager.default.removeItem(at: marker)
+
+        let early = DynamicToolSession(tool: tool)
+        early.connect()
+        early.close()
+        try await waitUntil("Close before view", session: early) { FileManager.default.fileExists(atPath: marker.path) }
+        let earlyEvents = try JSONDecoder().decode([String].self, from: Data(contentsOf: marker))
+        precondition(earlyEvents == ["hello", "close"])
+    }
+
+    private static func checkLayout() throws {
+        func component(_ source: String) throws -> DynamicToolComponent {
+            let result = try JSONDecoder().decode(DynamicToolComponent.self, from: Data(source.utf8))
+            try result.validate()
+            return result
+        }
+        let row = try component(#"{"id":"row","type":"row","children":["gap","reply"],"layout":{"distribution":"spaceBetween","verticalAlignment":"firstTextBaseline","spacing":"sm"}}"#)
+        precondition(row.layout?.distribution == .spaceBetween && row.layout?.verticalAlignment == .firstTextBaseline)
+        let reply = try component(#"{"id":"reply","type":"markdown","layout":{"alignment":"trailing","textAlignment":"leading","width":"fit","maxWidth":360,"minHeight":20}}"#)
+        precondition(reply.layout?.alignment == .trailing && reply.layout?.textAlignment == .leading)
+        precondition(reply.layout?.width == .fit && reply.layout?.maxWidth == 360)
+        let spacer = try component(#"{"id":"gap","type":"spacer","layout":{"minWidth":12}}"#)
+        precondition(spacer.type == .spacer && spacer.layout?.minWidth == 12)
+        for invalid in [
+            #"{"id":"x","type":"markdown","layout":{"distribution":"center"}}"#,
+            #"{"id":"x","type":"markdown","layout":{"minWidth":200,"maxWidth":180}}"#,
+            #"{"id":"x","type":"markdown","layout":{"maxWidth":1601}}"#,
+            #"{"id":"x","type":"markdown","layout":{"alignment":"up"}}"#,
+            #"{"id":"x","type":"spacer","label":"Not a label"}"#,
+        ] {
+            precondition((try? component(invalid)) == nil)
+        }
+    }
+
+    private static func checkFollowBottom() throws {
+        let decoder = JSONDecoder()
+        let component = #"{"type":"markdown","id":"reply"}"#
+        func view(_ revision: Int, flag: String) throws -> DynamicToolMessage {
+            let json = #"{"type":"view","version":2,"revision":\#(revision)\#(flag),"components":[\#(component)]}"#
+            return try decoder.decode(DynamicToolMessage.self, from: Data(json.utf8))
+        }
+        var state = DynamicToolViewState()
+        try state.apply(view(1, flag: ""))
+        precondition(!state.followsBottom)
+        try state.apply(view(2, flag: #", "followBottom":true"#))
+        precondition(state.followsBottom)
+        precondition((try? view(3, flag: #", "followBottom":1"#)) == nil)
+        let update = #"{"type":"update","revision":2,"target":"reply","op":"append","text":"more"}"#
+        try state.apply(decoder.decode(DynamicToolMessage.self, from: Data(update.utf8)))
+        precondition(state.followsBottom)
+        try state.apply(view(3, flag: #", "followBottom":false"#))
+        precondition(!state.followsBottom)
+        let pinned = #"{"type":"view","version":2,"revision":4,"footer":"send","components":[{"id":"reply","type":"markdown"},{"id":"send","type":"button","label":"Send"}]}"#
+        try state.apply(decoder.decode(DynamicToolMessage.self, from: Data(pinned.utf8)))
+        precondition(state.footer == "send" && state.roots == ["reply"])
+        let invalid = #"{"type":"view","version":2,"revision":5,"footer":"send","components":[{"id":"group","type":"section","children":["send"]},{"id":"send","type":"button","label":"Send"}]}"#
+        let message = try decoder.decode(DynamicToolMessage.self, from: Data(invalid.utf8))
+        precondition((try? state.apply(message)) == nil && state.footer == "send" && state.revision == 4)
+    }
+
+    private static func checkLaunchInvocation() throws {
+        let launch = DynamicToolInvocation(query: "\tASK　你好  世界 ")
+        precondition(launch?.keyword == "ask")
+        precondition(launch?.argument == "你好  世界")
+        precondition(DynamicToolInvocation(query: "ask") == nil)
+        precondition(DynamicToolInvocation(query: "ask  ") == nil)
+        precondition(DynamicToolInvocation(query: "=ask text") == nil)
+
+        let noArgument = try DynamicToolEvent.hello(argument: nil).encoded()
+        let legacy = try JSONSerialization.jsonObject(with: noArgument) as? [String: Any]
+        precondition(legacy?.count == 2 && legacy?["type"] as? String == "hello" && legacy?["version"] as? Int == 2)
+        let max = String(repeating: "\u{0}", count: DynamicToolViewState.maximumInput)
+        let largest = try DynamicToolEvent.hello(argument: max).encoded()
+        precondition(largest.count <= DynamicToolLines.maximumLine)
+        precondition((try? DynamicToolEvent.hello(argument: max + "a")) == nil)
     }
 
     private static func checkV2State() throws {

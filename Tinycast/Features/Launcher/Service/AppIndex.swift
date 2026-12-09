@@ -114,7 +114,7 @@ final class AppIndex {
     func setDynamicTools(_ tools: [DynamicTool]) {
         let entries = tools.map { tool in
             AppEntry(id: tool.id, name: tool.manifest.name, url: tool.directory, bundleID: nil, kind: .dynamicTool,
-                alternateNames: [tool.manifest.keyword])
+                dynamicToolKeyword: tool.manifest.keyword.lowercased())
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         guard entries != dynamicToolEntries else { return }
         dynamicToolEntries = entries
@@ -250,6 +250,12 @@ final class AppIndex {
             query: q, entriesRevision: entriesRevision, rankingRevision: ranking.revision,
             visibilityRevision: visibility.revision, favoritesRevision: favorites.revision)
         let result = resultsMemo.value(for: key) {
+            if !dynamicToolEntries.isEmpty, let invocation = DynamicToolInvocation(query: q),
+                let tool = dynamicToolEntries.first(where: { $0.dynamicToolKeyword == invocation.keyword }),
+                visibility.isVisible(tool)
+            {
+                return [tool]
+            }
             // Filtering stays downstream of `matches` so that memo is never keyed on hidden state.
             let base = matches(q).filter(visibility.isVisible)
             guard q.isEmpty, !favorites.keys.isEmpty else { return base }

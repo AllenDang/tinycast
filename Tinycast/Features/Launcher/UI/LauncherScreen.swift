@@ -7,7 +7,6 @@ struct LauncherScreen: PaletteScreen {
     let visibility: VisibilityStore
     let snapshot: Snapshot
     let launcher: LauncherCoordinator
-    let aiCoordinator: AICommandCoordinator
     let calculatorCoordinator: CalculatorCoordinator
     let paletteCoordinator: PaletteCoordinator
     let vm: PaletteState
@@ -16,16 +15,12 @@ struct LauncherScreen: PaletteScreen {
 
     enum Row: Identifiable {
         case calc(CalcResult)
-        case aiReady(AICommandMatch)
-        case aiPending(AICommand)
         case functionSuggestion(CalcParser.FunctionSuggestion, Int)
         case app(AppEntry)
 
         var id: String {
             switch self {
             case .calc: return "calc-card"
-            case .aiReady: return "ai-command-card"
-            case .aiPending: return "ai-command-hint"
             case .functionSuggestion(let suggestion, let index):
                 return "function:\(index):\(suggestion.name)"
             case .app(let app): return app.id
@@ -37,8 +32,6 @@ struct LauncherScreen: PaletteScreen {
         let query: String
         let results: [AppEntry]
         let calc: CalcResult?
-        let aiReady: AICommandMatch?
-        let aiPending: AICommand?
     }
 
     struct Snapshot {
@@ -50,21 +43,13 @@ struct LauncherScreen: PaletteScreen {
             self.input = input
             let functions = Self.suggestions(for: input.query)
             self.functions = functions
-            let leading: LauncherLeadingSlot? = input.calc != nil ? .calculator
-                : input.aiReady != nil ? .aiReady : input.aiPending != nil ? .aiPending : nil
             let layout = LauncherSelectableLayout(
-                leading: leading, functionCount: functions.count, appCount: input.results.count)
+                hasCalculator: input.calc != nil, functionCount: functions.count, appCount: input.results.count)
             rows = layout.slots.map { slot in
                 switch slot {
-                case .leading(.calculator):
+                case .calculator:
                     guard let result = input.calc else { preconditionFailure() }
                     return .calc(result)
-                case .leading(.aiReady):
-                    guard let match = input.aiReady else { preconditionFailure() }
-                    return .aiReady(match)
-                case .leading(.aiPending):
-                    guard let command = input.aiPending else { preconditionFailure() }
-                    return .aiPending(command)
                 case .function(let index): return .functionSuggestion(functions[index], index)
                 case .app(let index): return .app(input.results[index])
                 }
@@ -85,8 +70,6 @@ struct LauncherScreen: PaletteScreen {
 
     private var results: [AppEntry] { snapshot.input.results }
     private var calc: CalcResult? { snapshot.input.calc }
-    private var aiReady: AICommandMatch? { snapshot.input.aiReady }
-    private var aiPending: AICommand? { snapshot.input.aiPending }
     private var functionSuggestions: [CalcParser.FunctionSuggestion] { snapshot.functions }
     var rows: [Row] { snapshot.rows }
 
@@ -97,8 +80,6 @@ struct LauncherScreen: PaletteScreen {
     var primaryActionTitle: String {
         switch row(at: clampedSelection) {
         case .calc: return "Copy Answer"
-        case .aiReady(let match): return "Run \(match.command.name)"
-        case .aiPending: return "Open Application"
         case .functionSuggestion: return "Insert Function"
         case .app(let app): return Self.pillTitle(app.kind)
         case nil: return "Open Application"
@@ -142,7 +123,7 @@ struct LauncherScreen: PaletteScreen {
     func hasPrimaryAction(at selection: Int) -> Bool {
         switch row(at: selection) {
         case .calc(let result): return result.isActionable
-        case .aiPending, nil: return false
+        case nil: return false
         default: return true
         }
     }
@@ -180,8 +161,6 @@ struct LauncherScreen: PaletteScreen {
     func activate(at selection: Int) {
         switch row(at: selection) {
         case .calc(let result): calculatorCoordinator.copyResult(result)
-        case .aiReady(let match): aiCoordinator.begin(match)
-        case .aiPending: break
         case .functionSuggestion(let suggestion, _): insert(suggestion)
         case .app(let app): launcher.launch(app, searchQuery: vm.query)
         case nil: break
@@ -245,11 +224,6 @@ struct LauncherScreen: PaletteScreen {
             calcSelected: isCalc(selected),
             onActivateCalc: { activateFirstRow() },
             onCalcActions: { openFirstRowActions() },
-            aiIntent: aiReady,
-            aiIntentSelected: isAIReady(selected),
-            onActivateAI: { activateFirstRow() },
-            aiPending: aiPending,
-            aiPendingSelected: isAIPending(selected),
             onActivate: { launcher.launch($0, searchQuery: vm.query) },
             onActions: { app in
                 if let index = rows.firstIndex(where: { row in
@@ -291,16 +265,6 @@ struct LauncherScreen: PaletteScreen {
 
     private func isCalc(_ row: Row?) -> Bool {
         if case .calc = row { return true }
-        return false
-    }
-
-    private func isAIReady(_ row: Row?) -> Bool {
-        if case .aiReady = row { return true }
-        return false
-    }
-
-    private func isAIPending(_ row: Row?) -> Bool {
-        if case .aiPending = row { return true }
         return false
     }
 }

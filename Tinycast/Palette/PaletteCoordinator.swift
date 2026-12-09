@@ -8,7 +8,6 @@ final class PaletteCoordinator {
     private let auxWindows: AuxWindowController
     private let settings: AppSettings
     private let palette: PaletteState
-    private let aiProvider: AIProviderStore
     private let appIndex: AppIndex
     private let settingsContent: @MainActor (SettingsTab) -> AnyView
     private let onboardingContent: @MainActor () -> AnyView
@@ -18,7 +17,6 @@ final class PaletteCoordinator {
         auxWindows: AuxWindowController,
         settings: AppSettings,
         palette: PaletteState,
-        aiProvider: AIProviderStore,
         appIndex: AppIndex,
         settingsContent: @escaping @MainActor (SettingsTab) -> AnyView,
         onboardingContent: @escaping @MainActor () -> AnyView
@@ -27,7 +25,6 @@ final class PaletteCoordinator {
         self.auxWindows = auxWindows
         self.settings = settings
         self.palette = palette
-        self.aiProvider = aiProvider
         self.appIndex = appIndex
         self.settingsContent = settingsContent
         self.onboardingContent = onboardingContent
@@ -61,7 +58,6 @@ final class PaletteCoordinator {
         if !(preserved && (restoreAnyMode || palette.mode == mode)) {
             palette.prepare(mode: mode)
         }
-        palette.aiConfigured = aiProvider.isConfigured
         controller.show()
         if palette.mode == .launcher { Task { await appIndex.refresh() } }
     }

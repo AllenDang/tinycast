@@ -11,7 +11,6 @@
 
 Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它不是工具的业务控制器。不内置或安装语言运行时，
 不调用 AI，不监听 socket，不提供工具专属 HTTP/文件/媒体接口，也不保存「工具 ID → 本机程序」绑定。
-已有面板内的 AI Commands 不受影响。
 
 ## 安装与启动
 
@@ -19,7 +18,9 @@ Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它�
    `~/Library/Application Support/<bundle identifier>/Tools/`。稳定版和 Dev 是独立目录。
 2. 放入一个 `.tinycast-tool` 目录，包含 `tool.json` 和有执行权限的入口文件，然后点 **Reload**。
 3. 从启动器按名称或关键词搜索后回车，或在设置列表点 **Open**，直接打开独立窗口并启动后端。
-   已连接的工具再次打开时回到原窗口。扫描只读取清单，不运行程序。
+   已连接的工具再次打开时回到原窗口。也可以输入完整关键词、空格和参数（如 `ask 今天天气如何`）：回车
+   开启新会话，宿主在 `hello` 中把后面的文字作为一个字符串交给工具，不打断已有会话。
+   隐藏的小工具不参与启动参数匹配。扫描只读取清单，不运行程序。
 
 ```json
 {
@@ -38,7 +39,9 @@ Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它�
 
 ## 给 AI 的创作资料
 
-**Settings → Dynamic Tools → Authoring Guide → Show Files** 在 Finder 打开应用内的资料目录。
+在启动器搜索 **Copy Dynamic Tool Authoring Path**（也可搜索「复制小工具资料路径」）并回车，
+即可复制资料目录的绝对路径，粘贴给能访问本机文件的 AI 编程工具。也可以用
+**Settings → Dynamic Tools → Authoring Guide → Show Files** 在 Finder 打开该目录。
 任何渠道的 app 都将它打包在 `Contents/Resources/DynamicToolAuthoring/`。从 `README.md` 开始，目录里有
 三份用于约束生成或参考的 GBNF，以及可复制到 Tools 的离线 Echo 示例。打包不会安装或执行该示例。
 
@@ -52,18 +55,25 @@ Tinycast 不保存其内容。每个窗口会话有一个按需启动的后端�
 
 ## 窗口与会话
 
-工具窗口没有固定的宿主页脚。启动器的 `Esc` 不影响工具；`⌘W` 或标题栏关闭按钮关闭工具窗口，不结束会话。
-从菜单栏 **Tool Sessions** 或设置中的会话记录可重新打开。宿主保留渲染状态和未提交的输入，不重新触发业务事件。
-工具自己的「Stop」由后端定义。菜单栏和设置中的 **End Session** 是另一个动作：确认后关闭窗口、断开协议并向
-运行中的直接子进程请求终止；不承诺停止后端自行创建的其他进程或远端任务。
-退出 Tinycast 不保留会话，工具的历史存储由后端负责。
+工具窗口没有固定的宿主页脚。启动器的 `Esc` 不影响工具。`⌘W` 或红色关闭按钮关闭窗口并结束会话；
+菜单栏和设置中的 **End Session** 在确认后执行同样的操作。宿主发送最后一条 `{"type":"close"}` 并关闭
+stdin，给后端两秒收尾，仍未退出时向直接子进程请求终止。不承诺停止后端自行创建的进程或远端任务。
+工具自己的「Stop」由后端定义；**Tool Sessions** 只能切回仍打开的窗口，关闭后再次启动会创建新会话。
+关闭窗口或正常退出时，Tinycast 按工具 ID 记住窗口大小、位置和显示器；这与工具会话独立。
+再次打开优先恢复到原显示器。原显示器不在时在主屏居中；窗口超出可见区域时会移回，
+必要时缩小，避开菜单栏和 Dock。已经打开的窗口也会在显示器配置变化时调整。
+
+点击标题栏右侧的图钉可置顶，再点一次取消。置顶偏好按工具记忆；置顶窗口会浮在普通窗口之上，
+并可跟随桌面空间切换。系统界面和全屏空间的显示仍由 macOS 决定。
+退出 Tinycast 不保留会话，也不会自动重开窗口；工具的历史存储由后端负责。
 
 ## 样例与验证
 
 [Examples/DynamicTools](../Examples/DynamicTools) 提供使用同一套 v2 协议的本地后端：
 
 - **Ask (Offline Demo)**（Python）：复制整个 `Ask.tinycast-tool` 目录到 Tools。它离线模拟回答增量；
-  输入校验、请求进行时的按钮状态和 Stop 都在脚本里。
+  回复以 Markdown 流式追加，输入区固定在底部，可连续发送多轮问题。输入校验、按钮状态和 Stop 都在脚本里。
+  输入 `ask 今天天气如何` 会自动开始离线演示；示例不会请求真实模型。
 - **Record Browser**（Rust）：在示例目录 `cargo build --release`，把 `target/release/records` 放到
   `Records.tinycast-tool` 目录顶层，再复制到 Tools。列表和详情均由 Rust 发出。
 - **Report Composer (Offline Demo)**（Node.js）：将 `Composer.tinycast-tool` 复制到 Tools。
@@ -71,5 +81,5 @@ Tinycast 不保存其内容。每个窗口会话有一个按需启动的后端�
 - **Resource Gallery (Offline Demo)**（Python）：复制 `Gallery.tinycast-tool` 到 Tools，搜索 `gallery`。
   示例展示网格、分页、搜索、表格、元数据和原生图片预览。
 
-测试同时覆盖协议分帧、包入口约束、实际 Python/Rust 进程、独立窗口流式更新以及关闭后会话仍在。使用说明见
+测试同时覆盖协议分帧、包入口约束、实际 Python/Rust 进程、独立窗口流式更新以及关闭通知与 stdin EOF。使用说明见
 [开发与测试](development.md)。下一步才是补一份可复用的 Schema、更多内容组件，并根据工具作者的反馈冻结格式。

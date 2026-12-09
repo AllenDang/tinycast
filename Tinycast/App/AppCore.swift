@@ -9,9 +9,6 @@ final class AppCore {
     let launcherRanking: LauncherRankingStore
     let appIndex: AppIndex
     let customCommands = CustomCommandStore()
-    let aiCommands = AICommandStore()
-    let aiProvider = AIProviderStore()
-    let aiCommandSession = AICommandSession()
     let clipboardStore: ClipboardStore
     let clipboardManager: ClipboardMonitor
     let hotKeys = HotKeyBindings()
@@ -55,12 +52,9 @@ final class AppCore {
         })
     @ObservationIgnored private(set) lazy var paletteCoordinator = PaletteCoordinator(
         controller: windowController, auxWindows: auxWindows, settings: settings,
-        palette: palette, aiProvider: aiProvider, appIndex: appIndex,
+        palette: palette, appIndex: appIndex,
         settingsContent: { [unowned self] tab in self.makeSettingsContent(tab: tab) },
         onboardingContent: { [unowned self] in self.makeOnboardingContent() })
-    @ObservationIgnored private(set) lazy var aiCommandCoordinator = AICommandCoordinator(
-        providerStore: aiProvider, commandStore: aiCommands, session: aiCommandSession,
-        paletteState: palette, palette: paletteCoordinator, presentation: presentation)
     @ObservationIgnored private(set) lazy var calculatorCoordinator = CalculatorCoordinator(
         history: calcHistory, palette: paletteCoordinator)
     @ObservationIgnored private(set) lazy var clipboardCoordinator = ClipboardCoordinator(
@@ -273,11 +267,12 @@ final class AppCore {
         settings.customCommandsEnabled = true
         customCommands.replace(with: fixtures)
         appIndex.setCustomCommands(fixtures)
-        aiProvider.setEnabled(false)
         if ProcessInfo.processInfo.environment["TINYCAST_UI_TOOLS_PATH"] != nil {
             dynamicToolCoordinator.reload()
-            paletteCoordinator.showSettings(tab: .dynamicTools)
-            return
+            if mode != "tool-launcher" {
+                paletteCoordinator.showSettings(tab: .dynamicTools)
+                return
+            }
         }
         palette.prepare(mode: mode == "clipboard" ? .clipboard : .launcher)
         windowController.show()
@@ -289,7 +284,6 @@ final class AppCore {
             RootPaletteView()
                 .environment(paletteCoordinator)
                 .environment(launcherCoordinator)
-                .environment(aiCommandCoordinator)
                 .environment(calculatorCoordinator)
                 .environment(clipboardCoordinator)
                 .environment(uninstallCoordinator)
@@ -304,9 +298,6 @@ final class AppCore {
                 .environment(runningApps)
                 .environment(hotKeys)
                 .environment(uninstall)
-                .environment(aiCommands)
-                .environment(aiProvider)
-                .environment(aiCommandSession)
                 #if UI_TESTING
                 .environment(launcherInputMetrics)
                 #endif
@@ -322,14 +313,11 @@ final class AppCore {
                 .environment(clipboardCoordinator)
                 .environment(customCommandCoordinator)
                 .environment(dynamicToolCoordinator)
-                .environment(aiCommandCoordinator)
                 .environment(backupCoordinator)
                 .environment(settings)
                 .environment(appIndex)
                 .environment(visibility)
                 .environment(customCommands)
-                .environment(aiCommands)
-                .environment(aiProvider)
                 .environment(hotKeys)
                 .environment(hyperKeyTap)
                 .environment(clipboardStore)
@@ -348,7 +336,12 @@ final class AppCore {
         )
     }
 
+    func displayConfigurationChanged() {
+        auxWindows.fitWindowsToDisplays()
+    }
+
     func prepareForTermination() {
+        auxWindows.savePlacements()
         dynamicToolCoordinator.shutdown()
         #if !UI_TESTING
         hyperKeyTap.prepareForTermination()

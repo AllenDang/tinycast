@@ -34,6 +34,8 @@ jobs:
       - name: Run Tools/ harnesses
         run: |
           set -euo pipefail
+          swiftc -swift-version 6 Tinycast/Windows/AuxWindowPlacement.swift Tools/aux-window-placement-test.swift \
+              -o /tmp/aux-window-placement-test && /tmp/aux-window-placement-test
           swiftc -swift-version 6 Tinycast/Features/Launcher/Model/SearchRelevance.swift Tools/fuzz-test.swift \
               -o /tmp/fuzz-test && /tmp/fuzz-test                            # launcher matcher + field priority
           swiftc -swift-version 6 Tinycast/Features/Launcher/Model/SearchRelevance.swift \
@@ -81,16 +83,9 @@ jobs:
           swiftc -swift-version 6 Tinycast/Palette/PaletteRowIndex.swift \
               Tools/palette-selection-test.swift \
               -o /tmp/palette-selection-test && /tmp/palette-selection-test  # palette flat-selection row order
-          swiftc -swift-version 6 Tinycast/Features/AI/Model/AICommand.swift Tools/ai-command-test.swift \
-              -o /tmp/ai-command-test && /tmp/ai-command-test               # AI command store + keyword recognizer
-          swiftc -swift-version 6 Tinycast/Features/AI/Model/AIProvider.swift \
-              Tinycast/Features/AI/Model/AICommand.swift Tools/ai-provider-test.swift \
-              -o /tmp/ai-provider-test && /tmp/ai-provider-test             # AI models + legacy configuration
           swiftc -swift-version 6 Tinycast/Features/Settings/SettingsKeys.swift \
               Tinycast/Features/Backup/Model/SettingsData.swift Tools/settings-backup-test.swift \
               -o /tmp/settings-backup-test && /tmp/settings-backup-test      # settings backup completeness
-          swiftc -swift-version 6 Tinycast/Features/AI/Model/AIPromptTemplateEngine.swift Tools/ai-prompt-template-test.swift \
-              -o /tmp/ai-prompt-template-test && /tmp/ai-prompt-template-test
           swiftc -swift-version 6 Tinycast/Features/Settings/LegacyFeatureCleanupRunner.swift \
               Tinycast/Features/Settings/LegacyFeatureCleanupCoordinator.swift Tools/legacy-feature-cleanup-test.swift \
               -o /tmp/legacy-feature-cleanup-test && /tmp/legacy-feature-cleanup-test

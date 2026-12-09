@@ -51,8 +51,9 @@ final class LauncherCoordinator {
     }
 
     func launch(_ app: AppEntry, searchQuery: String? = nil) {
-        if let searchQuery {
-            ranking.record(itemKey: app.preferenceKey, query: searchQuery)
+        let invocation = searchQuery.flatMap { app.toolInvocation(query: $0) }
+        if let rankQuery = invocation?.keyword ?? searchQuery {
+            ranking.record(itemKey: app.preferenceKey, query: rankQuery)
         }
         switch app.kind {
         case .command:
@@ -61,7 +62,7 @@ final class LauncherCoordinator {
             guard let id = CustomCommand.id(fromEntryID: app.id) else { return }
             customCommands.runCustomCommand(id: id)
         case .dynamicTool:
-            dynamicTools.launch(id: app.id)
+            dynamicTools.launch(id: app.id, argument: invocation?.argument)
         case .systemAction:
             guard let action = SystemActionCatalog.action(forEntryID: app.id) else { return }
             systemActions.runSystemAction(id: action.id)
@@ -116,6 +117,18 @@ final class LauncherCoordinator {
             palette.showPalette(mode: .calculatorHistory)
         case .clipboardHistory:
             palette.showPalette(mode: .clipboard)
+        case .copyDynamicToolAuthoringPath:
+            palette.hidePalette()
+            if dynamicTools.copyAuthoringPath() {
+                presentation.showMessage("Copied authoring guide path", .success)
+            } else {
+                Task {
+                    _ = await presentation.reportFailure(
+                        "Could Not Copy Authoring Guide Path",
+                        "Tinycast could not find the bundled guide or write its path to the clipboard.",
+                        entry.symbolIconName, nil)
+                }
+            }
         case .exportSettings:
             palette.hidePalette(restoreFocus: false)
             Task { await backup.exportSettings() }

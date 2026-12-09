@@ -229,8 +229,8 @@ sole owner rule) and is the only presenter, so every confirmation in the app loo
   loop. A held hotkey can't stack dialogs: while one is up, a second request resolves immediately as a
   dismissal. The guard is keyed on the live continuation, not on the panel, so a dialog
   still fading out cannot swallow the next one.
-- **Settings confirmations use the same presenter.** Clipboard history, launcher ranking, legacy cleanup,
-  AI commands and custom commands all ask through their owning coordinator; Settings views
+- **Settings confirmations use the same presenter.** Clipboard history, launcher ranking, legacy cleanup
+  and custom commands all ask through their owning coordinator; Settings views
   hold no alert state and never create a system confirmation surface.
 - **Entrance and exit — `DesignSystem/Interaction/PanelTransition.swift`.** Every borderless surface arrives the same
   way, so dialogs and HUDs read as one gesture. `NSWindow.fadeIn` animates the _window's_ alpha over
