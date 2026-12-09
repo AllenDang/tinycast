@@ -56,6 +56,9 @@ targets:
     platform: macOS
     sources:
       - path: Tinycast
+      - path: Resources/DynamicToolAuthoring
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: MarkdownUI
       - target: TinycastTrashHelper

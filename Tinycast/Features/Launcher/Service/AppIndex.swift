@@ -84,6 +84,7 @@ final class AppIndex {
 
     private var discoveredEntries: [AppEntry] = []
     private var customCommandEntries: [AppEntry] = []
+    private var dynamicToolEntries: [AppEntry] = []
     private var windowCommandEntries: [AppEntry] = []
     private var alternateNameCache = SpotlightNames.Cache()
     private var paneCache: SettingsPaneScanner.Cache?
@@ -107,6 +108,16 @@ final class AppIndex {
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         guard entries != customCommandEntries else { return }
         customCommandEntries = entries
+        publishEntries()
+    }
+
+    func setDynamicTools(_ tools: [DynamicTool]) {
+        let entries = tools.map { tool in
+            AppEntry(id: tool.id, name: tool.manifest.name, url: tool.directory, bundleID: nil, kind: .dynamicTool,
+                alternateNames: [tool.manifest.keyword])
+        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        guard entries != dynamicToolEntries else { return }
+        dynamicToolEntries = entries
         publishEntries()
     }
 
@@ -208,7 +219,8 @@ final class AppIndex {
     }
 
     private func publishEntries() {
-        let commands = Self.systemActionEntries + windowCommandEntries + customCommandEntries + CommandCatalog.all
+        let commands = Self.systemActionEntries + windowCommandEntries + customCommandEntries
+            + dynamicToolEntries + CommandCatalog.all
         let updated = discoveredEntries + commands
         guard updated != apps else { return }
         normalizedSearchFields = discoveredSearchFields + commands.map { SearchFieldsNormalized(from: $0.searchFields) }

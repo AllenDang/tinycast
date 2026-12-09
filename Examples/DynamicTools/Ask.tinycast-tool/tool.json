@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "id": "com.tinycast.examples.ask",
+  "name": "Ask (Offline Demo)",
+  "keyword": "ask",
+  "entry": "ask.py"
+}

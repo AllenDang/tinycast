@@ -15,12 +15,18 @@ final class LauncherUITests: XCTestCase {
             XCTAssertTrue(FileManager.default.createFile(
                 atPath: reportURL.appendingPathExtension("request").path, contents: Data()))
             app.launchEnvironment["TINYCAST_UI_METRICS_PATH"] = reportURL.path
+            if name.contains("DynamicTool") {
+                let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                app.launchEnvironment["TINYCAST_UI_TOOLS_PATH"] = project.appendingPathComponent("Examples/DynamicTools").path
+            }
             if name.contains("CompactExpansion") { app.launchEnvironment["TINYCAST_UI_MODE"] = "compact" }
             if name.contains("ClipboardOpening") { app.launchEnvironment["TINYCAST_UI_MODE"] = "clipboard" }
             app.launch()
             app.activate()
-            XCTAssertTrue(search.waitForExistence(timeout: 10))
-            search.click()
+            if !name.contains("DynamicTool") {
+                XCTAssertTrue(search.waitForExistence(timeout: 10))
+                search.click()
+            }
         }
     }
 
@@ -70,6 +76,84 @@ final class LauncherUITests: XCTestCase {
         let frame = row.frame
         XCTAssertFalse(frame.isEmpty)
         XCTAssertGreaterThanOrEqual(frame.minY, search.frame.maxY)
+    }
+
+    func testDynamicToolRendersBackendViewAndStreamsText() {
+        let open = app.buttons["Open Ask (Offline Demo)"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let toolWindow = app.windows["Ask (Offline Demo)"]
+        let send = app.buttons["tool-action-send"]
+        if !send.waitForExistence(timeout: 8) {
+            let values = toolWindow.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }
+            XCTFail("The tool did not render: \(values)")
+            return
+        }
+        XCTAssertFalse(app.buttons["Run"].exists)
+        XCTAssertFalse(search.exists)
+        let question = toolWindow.textFields["tool-input-question"]
+        XCTAssertTrue(question.exists)
+        question.click()
+        question.typeText("Why?")
+        XCTAssertEqual(question.value as? String, "Why?")
+        send.click()
+        let answer = toolWindow.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "in several updates.")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertFalse(toolWindow.buttons["Close Window"].exists)
+        XCTAssertFalse(toolWindow.buttons["End Session"].exists)
+        toolWindow.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(toolWindow.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(send.exists)
+        let reopen = app.windows["Settings"].buttons["Reopen Ask (Offline Demo)"]
+        XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+    }
+
+    func testDynamicToolV2RendersFormAndKeepsDraftAcrossLayoutChanges() throws {
+        let nodePaths = ["/usr/bin/node", "/bin/node", "/opt/homebrew/bin/node", "/usr/local/bin/node"]
+        try XCTSkipUnless(nodePaths.contains(where: FileManager.default.isExecutableFile(atPath:)),
+            "The v2 protocol sample uses a locally installed Node.js.")
+        let title = "Report Composer (Offline Demo)"
+        let open = app.buttons["Open " + title]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let window = app.windows[title]
+        let input = window.textFields["tool-input-title"]
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
+        input.click()
+        input.typeText("Planner")
+        XCTAssertEqual(input.value as? String, "Planner")
+        let details = window.descendants(matching: .any)["tool-input-details"].firstMatch
+        XCTAssertTrue(details.exists)
+        details.click()
+        XCTAssertTrue(window.staticTexts["No report built yet."].waitForExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Planner")
+        window.buttons["tool-action-run"].click()
+        XCTAssertTrue(window.staticTexts["Built 1 plain copy."].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts["Planner"].exists)
+    }
+
+    func testDynamicToolGallerySearchPaginationAndNativePreview() {
+        let title = "Resource Gallery (Offline Demo)"
+        let open = app.buttons["Open " + title]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let window = app.windows[title]
+        let preview = window.images["tool-image-preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 8))
+        let more = window.buttons["tool-more-gallery"]
+        XCTAssertTrue(more.exists)
+        more.click()
+        let berry = window.buttons["tool-row-gallery-berry"]
+        XCTAssertTrue(berry.waitForExistence(timeout: 5))
+        XCTAssertFalse(more.exists)
+        let search = window.textFields["tool-input-query"]
+        search.click()
+        search.typeText("warm")
+        XCTAssertTrue(window.buttons["tool-row-gallery-ocean"].waitForNonExistence(timeout: 5))
+        berry.click()
+        XCTAssertTrue(window.staticTexts["#9C4974"].waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.exists)
     }
 
     func testTypingBackspaceAndReplacement() {

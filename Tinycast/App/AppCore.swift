@@ -77,6 +77,9 @@ final class AppCore {
         palette: palette, paletteCoordinator: paletteCoordinator, hotKeys: hotKeys,
         favorites: favorites, visibility: visibility, ranking: launcherRanking,
         presentation: presentation)
+    @ObservationIgnored private(set) lazy var dynamicToolCoordinator = DynamicToolCoordinator(
+        scanner: makeDynamicToolScanner(),
+        appIndex: appIndex, palette: paletteCoordinator, windows: auxWindows, presentation: presentation)
     @ObservationIgnored private(set) lazy var customCommandCoordinator = CustomCommandCoordinator(
         store: customCommands, settings: settings, appIndex: appIndex,
         palette: paletteCoordinator, hotKeys: hotKeys, favorites: favorites,
@@ -97,7 +100,8 @@ final class AppCore {
         })
     @ObservationIgnored private(set) lazy var launcherCoordinator = LauncherCoordinator(
         ranking: launcherRanking, runningApps: runningApps, palette: paletteCoordinator,
-        customCommands: customCommandCoordinator, systemActions: systemActionCoordinator,
+        customCommands: customCommandCoordinator, dynamicTools: dynamicToolCoordinator,
+        systemActions: systemActionCoordinator,
         windowManagement: windowManagementCoordinator,
         backup: backupCoordinator, uninstall: uninstallCoordinator,
         presentation: presentation)
@@ -159,6 +163,15 @@ final class AppCore {
         self.clipboardManager = clipboardManager
     }
 
+    private func makeDynamicToolScanner() -> DynamicToolScanner {
+        #if UI_TESTING
+        if let path = ProcessInfo.processInfo.environment["TINYCAST_UI_TOOLS_PATH"] {
+            return DynamicToolScanner(directory: URL(fileURLWithPath: path))
+        }
+        #endif
+        return DynamicToolScanner(bundleID: Bundle.main.bundleIdentifier ?? "com.tinycast.app")
+    }
+
     func start() {
         Signposts.interval("AppCore.start") {
             UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 250])
@@ -185,6 +198,7 @@ final class AppCore {
                 self?.customCommandCoordinator.applyCustomCommandsPresence()
             }
             customCommandCoordinator.applyCustomCommandsPresence()
+            dynamicToolCoordinator.reload()
             windowManagementCoordinator.applyPresence()
             Task { await launcherRanking.preload() }
             Task { await appIndex.refresh() }
@@ -260,6 +274,11 @@ final class AppCore {
         customCommands.replace(with: fixtures)
         appIndex.setCustomCommands(fixtures)
         aiProvider.setEnabled(false)
+        if ProcessInfo.processInfo.environment["TINYCAST_UI_TOOLS_PATH"] != nil {
+            dynamicToolCoordinator.reload()
+            paletteCoordinator.showSettings(tab: .dynamicTools)
+            return
+        }
         palette.prepare(mode: mode == "clipboard" ? .clipboard : .launcher)
         windowController.show()
     }
@@ -302,6 +321,7 @@ final class AppCore {
                 .environment(launcherCoordinator)
                 .environment(clipboardCoordinator)
                 .environment(customCommandCoordinator)
+                .environment(dynamicToolCoordinator)
                 .environment(aiCommandCoordinator)
                 .environment(backupCoordinator)
                 .environment(settings)
@@ -329,6 +349,7 @@ final class AppCore {
     }
 
     func prepareForTermination() {
+        dynamicToolCoordinator.shutdown()
         #if !UI_TESTING
         hyperKeyTap.prepareForTermination()
         launcherRanking.flush()

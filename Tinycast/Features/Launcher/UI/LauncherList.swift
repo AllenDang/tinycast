@@ -121,6 +121,7 @@ struct LauncherList: View {
             (AppEntry.Kind.systemAction.descriptor.sectionTitle, .systemAction),
             (AppEntry.Kind.windowCommand.descriptor.sectionTitle, .windowCommand),
             (AppEntry.Kind.customCommand.descriptor.sectionTitle, .customCommand),
+            (AppEntry.Kind.dynamicTool.descriptor.sectionTitle, .dynamicTool),
             (AppEntry.Kind.command.descriptor.sectionTitle, .command)
         ]
         if !favorites.isEmpty {

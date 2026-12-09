@@ -33,6 +33,8 @@ enum Theme {
     enum Size {
         static let panelWidth: CGFloat = 750
         static let panelHeight: CGFloat = 475
+        static let dynamicToolWindow = CGSize(width: 660, height: 500)
+        static let dynamicToolImageHeight: CGFloat = 320
         static let paletteTopMarginFraction: CGFloat = 0.18
         static let headerHeight: CGFloat = 44
         static let headerIconSlot: CGFloat = 22

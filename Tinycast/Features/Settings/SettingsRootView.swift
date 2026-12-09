@@ -30,6 +30,7 @@ struct SettingsRootView: View {
                 case .backup: BackupSettingsView()
                 case .miscellaneous: CalculatorSettingsView()
                 case .about: AboutView()
+                case .dynamicTools: DynamicToolsSettingsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

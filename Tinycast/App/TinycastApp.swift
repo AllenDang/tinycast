@@ -19,6 +19,19 @@ struct TinycastApp: App {
                 AppCore.shared.paletteCoordinator.showPalette(mode: .clipboard)
             }
             Divider()
+            if !AppCore.shared.dynamicToolCoordinator.sessions.isEmpty {
+                Menu("Tool Sessions") {
+                    let tools = AppCore.shared.dynamicToolCoordinator
+                    ForEach(tools.sessions) { session in
+                        Menu(session.tool.manifest.name) {
+                            Button("Open Window") { tools.show(session) }
+                            Button(session.isConnected ? "End Session" : "Remove Session", role: .destructive) {
+                                Task { await tools.end(session) }
+                            }
+                        }
+                    }
+                }
+            }
             Button("Settings...") { AppCore.shared.paletteCoordinator.showSettings() }
                 .keyboardShortcut(",")
             Divider()

@@ -2,7 +2,7 @@ import SwiftUI
 
 enum SettingsTab: Int, CaseIterable, Identifiable {
     case general, applications, systemSettings, systemActions, commands,
-        aiCommands, windowManagement, clipboard, permissions, backup, miscellaneous, about
+        aiCommands, windowManagement, clipboard, permissions, backup, miscellaneous, about, dynamicTools
     var id: Int { rawValue }
 
     var title: String {
@@ -19,6 +19,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .backup: return "Backup"
         case .miscellaneous: return "Miscellaneous"
         case .about: return "About"
+        case .dynamicTools: return "Dynamic Tools"
         }
     }
 
@@ -36,6 +37,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .backup: return "arrow.up.arrow.down.circle"
         case .miscellaneous: return "ellipsis.circle"
         case .about: return "info.circle"
+        case .dynamicTools: return DynamicToolManifest.symbol
         }
     }
 
@@ -54,6 +56,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .backup: return .teal
         case .miscellaneous: return .purple
         case .about: return .pink
+        case .dynamicTools: return .mint
         }
     }
 }

@@ -16,6 +16,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
         case customCommand
         case systemAction
         case windowCommand
+        case dynamicTool
 
         var descriptor: KindDescriptor {
             switch self {
@@ -39,6 +40,10 @@ struct AppEntry: Identifiable, Hashable, Sendable {
                 return KindDescriptor(
                     label: "System Action", sectionTitle: "System Actions",
                     openVerb: "Run System Action", canRevealInFinder: false, isSymbolIcon: true)
+            case .dynamicTool:
+                return KindDescriptor(
+                    label: "Tool", sectionTitle: "Dynamic Tools",
+                    openVerb: "Open Tool", canRevealInFinder: false, isSymbolIcon: true)
             case .windowCommand:
                 return KindDescriptor(
                     label: "Window Command", sectionTitle: "Window Management",
@@ -52,7 +57,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     let url: URL
     let bundleID: String?
     let kind: Kind
-    /// Spotlight's `kMDItemAlternateNames`, ranked below the display name. Applications only.
+    /// Secondary names ranked below the display name.
     var alternateNames: [String] = []
     /// `CFBundleExecutable`, matched literally as a last resort. Applications only.
     var executableName: String?
@@ -80,7 +85,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
             return SystemActionCatalog.action(forEntryID: id).map { .systemAction(id: $0.id) }
         case .windowCommand:
             return WindowCommandCatalog.command(forEntryID: id).map { .windowCommand(id: $0.id) }
-        case .command:
+        case .command, .dynamicTool:
             return nil
         }
     }
@@ -93,6 +98,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     var symbolIconName: String {
         switch kind {
         case .customCommand: return CustomCommand.sfSymbol
+        case .dynamicTool: return DynamicToolManifest.symbol
         case .command: return CommandCatalog.command(for: self)?.sfSymbol ?? "questionmark"
         case .systemAction: return SystemActionCatalog.action(forEntryID: id)?.sfSymbol ?? "questionmark"
         case .windowCommand:

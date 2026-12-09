@@ -7,6 +7,7 @@ final class LauncherCoordinator {
     private let runningApps: RunningAppsMonitor
     private let palette: PaletteCoordinator
     private let customCommands: CustomCommandCoordinator
+    private let dynamicTools: DynamicToolCoordinator
     private let systemActions: SystemActionCoordinator
     private let windowManagement: WindowManagementCoordinator
     private let backup: BackupCoordinator
@@ -18,6 +19,7 @@ final class LauncherCoordinator {
         runningApps: RunningAppsMonitor,
         palette: PaletteCoordinator,
         customCommands: CustomCommandCoordinator,
+        dynamicTools: DynamicToolCoordinator,
         systemActions: SystemActionCoordinator,
         windowManagement: WindowManagementCoordinator,
         backup: BackupCoordinator,
@@ -28,6 +30,7 @@ final class LauncherCoordinator {
         self.runningApps = runningApps
         self.palette = palette
         self.customCommands = customCommands
+        self.dynamicTools = dynamicTools
         self.systemActions = systemActions
         self.windowManagement = windowManagement
         self.backup = backup
@@ -57,6 +60,8 @@ final class LauncherCoordinator {
         case .customCommand:
             guard let id = CustomCommand.id(fromEntryID: app.id) else { return }
             customCommands.runCustomCommand(id: id)
+        case .dynamicTool:
+            dynamicTools.launch(id: app.id)
         case .systemAction:
             guard let action = SystemActionCatalog.action(forEntryID: app.id) else { return }
             systemActions.runSystemAction(id: action.id)
@@ -71,7 +76,7 @@ final class LauncherCoordinator {
             case .systemSettings:
                 guard let bundleID = app.bundleID else { return }
                 AppLauncher.openSettingsPane(bundleID: bundleID)
-            case .command, .customCommand, .systemAction, .windowCommand:
+            case .command, .customCommand, .systemAction, .windowCommand, .dynamicTool:
                 break
             }
         }

@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "id": "com.tinycast.examples.gallery",
+  "name": "Resource Gallery (Offline Demo)",
+  "keyword": "gallery",
+  "entry": "gallery.py"
+}

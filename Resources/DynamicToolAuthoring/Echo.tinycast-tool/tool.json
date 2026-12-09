@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "id": "com.tinycast.examples.authoring-echo",
+  "name": "Echo (Authoring Example)",
+  "keyword": "echo-demo",
+  "entry": "echo.py"
+}

@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "id": "com.tinycast.examples.composer",
+  "name": "Report Composer (Offline Demo)",
+  "keyword": "compose",
+  "entry": "compose.js"
+}

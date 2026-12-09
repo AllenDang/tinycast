@@ -82,6 +82,28 @@ Pure model tests use standalone harnesses. The separate `TinycastUITests` XCUITe
 real Launcher input on an isolated, optimized app channel; see [launcher-performance.md](launcher-performance.md).
 It requires an interactive desktop and is not part of headless CI.
 
+The dynamic tool prototype uses [external backends and a JSON Lines UI protocol](dynamic-tools-proposal.md).
+From the repository root, compile its standalone model/transport harness with:
+
+```sh
+swiftc -swift-version 6 Tinycast/Features/DynamicTools/Model/*.swift \
+    Tinycast/Features/DynamicTools/Service/*.swift Tools/dynamic-tools-test.swift -o /tmp/dynamic-tools-test
+/tmp/dynamic-tools-test            # protocol, package validation, real Python worker
+```
+
+Optionally pass a built `records` sample executable to test the Rust backend and `--node` to test the v2
+Node.js backend. Dynamic tool XCUITests use the repository examples, not the installed app’s Tools directory.
+
+Authoring resources live in [`Resources/DynamicToolAuthoring`](../Resources/DynamicToolAuthoring)
+and copy as a folder into the app. To validate the GBNF with llama.cpp's `test-gbnf-validator`:
+
+```sh
+python3 Tools/dynamic-tool-grammar-test.py /path/to/test-gbnf-validator
+```
+
+The optional `--resources` argument also tests the built app's `Contents/Resources/DynamicToolAuthoring`.
+The validator is a development tool only; no inference engine or validator ships with Tinycast.
+
 Standalone harnesses:
 
 ```sh

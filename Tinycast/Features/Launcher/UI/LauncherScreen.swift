@@ -113,6 +113,8 @@ struct LauncherScreen: PaletteScreen {
             return kind.descriptor.openVerb
         case .command:
             return kind.descriptor.openVerb
+        case .dynamicTool:
+            return kind.descriptor.openVerb
         case .customCommand:
             return kind.descriptor.openVerb
         case .systemAction:

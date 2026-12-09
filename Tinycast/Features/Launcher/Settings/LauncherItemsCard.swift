@@ -4,6 +4,7 @@ struct LauncherItemsCard: View {
     let kind: AppEntry.Kind
     let header: String
     let searchPrompt: String
+    var onOpen: ((AppEntry) -> Void)?
 
     @Environment(AppIndex.self) private var appIndex
     @Environment(VisibilityStore.self) private var visibility
@@ -43,7 +44,7 @@ struct LauncherItemsCard: View {
                             .padding(.vertical, Theme.Spacing.xxl)
                     } else {
                         ForEach(entries) { entry in
-                            LauncherItemRow(entry: entry)
+                            LauncherItemRow(entry: entry, onOpen: onOpen)
                         }
                     }
                 }
@@ -63,6 +64,7 @@ struct LauncherItemsCard: View {
 
 private struct LauncherItemRow: View {
     let entry: AppEntry
+    let onOpen: ((AppEntry) -> Void)?
     @Environment(VisibilityStore.self) private var visibility
     // Hover lives on the row itself so a mouse sweep repaints only the rows entering/leaving.
     @State private var hovered = false
@@ -73,6 +75,10 @@ private struct LauncherItemRow: View {
                 .frame(width: 22, height: 22)
             Text(entry.name).lineLimit(1)
             Spacer(minLength: Theme.Spacing.xl)
+            if let onOpen {
+                Button("Open") { onOpen(entry) }
+                    .accessibilityLabel("Open \(entry.name)")
+            }
             if let action = entry.hotKeyAction {
                 ShortcutRecorder(action: action)
             }

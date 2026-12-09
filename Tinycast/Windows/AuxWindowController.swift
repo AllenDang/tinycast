@@ -8,7 +8,7 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
     /// Returns `true` when a new window was created, `false` when an existing one was re-raised.
     @discardableResult
     func show<Content: View>(
-        id: String, title: String, size: CGSize, seamlessTitleBar: Bool = false,
+        id: String, title: String, size: CGSize, seamlessTitleBar: Bool = false, resizable: Bool = false,
         @ViewBuilder content: () -> Content
     ) -> Bool {
         let window: NSWindow
@@ -20,7 +20,8 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
             isNew = true
             var style: NSWindow.StyleMask = [.titled, .closable]
             if seamlessTitleBar { style.insert(.fullSizeContentView) }
-            window = NSWindow(
+            if resizable { style.formUnion([.resizable, .miniaturizable]) }
+            window = AuxWindow(
                 contentRect: NSRect(origin: .zero, size: size),
                 styleMask: style,
                 backing: .buffered,
@@ -70,5 +71,17 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
         else { return }
         windows.removeValue(forKey: id)
         if windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
+    }
+}
+
+private final class AuxWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown, !event.isARepeat, isKeyWindow,
+            event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+            event.charactersIgnoringModifiers == "w" {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }

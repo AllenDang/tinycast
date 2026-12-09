@@ -1,0 +1,80 @@
+# Tinycast Dynamic Tools v2: one canonical backend-to-host JSON line.
+# A grammar cannot know a target's kind, the active revision or the layout graph.
+root ::= ws (view | update | batch) ws ("\r"? "\n")?
+view ::= "{" ws kind "\"view\"" comma "\"version\"" colon "2" revision-field comma "\"components\"" colon "[" ws component (comma component){0,47} ws "]" ws "}"
+update ::= "{" ws kind "\"update\"" revision-field comma patch-body ws "}"
+batch ::= "{" ws kind "\"batch\"" revision-field comma "\"updates\"" colon "[" ws patch (comma patch){0,31} ws "]" ws "}"
+patch ::= "{" ws patch-body ws "}"
+patch-body ::= "\"target\"" colon id comma "\"op\"" colon (append | replace)
+append ::= "\"append\"" comma (text-field | rows-field)
+replace ::= "\"replace\"" comma replacement
+replacement ::= label-field after-label | text-field after-text | rows-field after-rows | progress-field after-progress | disabled-field after-disabled | value-field after-value | options-field after-options | empty-text-field after-empty | has-more-field after-more | metadata-field after-metadata | image-field
+# Optional suffixes let a replacement start at any field, while forbidding duplicate keys.
+after-label ::= (comma text-field)? after-text
+after-text ::= (comma rows-field)? after-rows
+after-rows ::= (comma progress-field)? after-progress
+after-progress ::= (comma disabled-field)? after-disabled
+after-disabled ::= (comma value-field)? after-value
+after-value ::= (comma options-field)? after-options
+after-options ::= (comma empty-text-field)? after-empty
+after-empty ::= (comma has-more-field)? after-more
+after-more ::= (comma metadata-field)? after-metadata
+after-metadata ::= (comma image-field)?
+
+component ::= "{" ws id-field comma kind (text-input | date | toggle | picker | stepper | button | markdown | label | progress | divider | section | row | list | grid | table | metadata | image) ws "}"
+text-input ::= ("\"text\"" | "\"multiline\"" | "\"search\"" | "\"password\"") comma label-field (comma "\"value\"" colon string)? (comma disabled-field)?
+date ::= "\"date\"" comma label-field comma "\"value\"" colon day control-options
+toggle ::= "\"toggle\"" comma label-field (comma "\"value\"" colon bool)? control-options
+picker ::= "\"picker\"" comma label-field comma options-field (comma "\"value\"" colon id)? control-options
+stepper ::= "\"stepper\"" comma label-field comma "\"min\"" colon integer comma "\"max\"" colon integer (comma "\"value\"" colon integer)? control-options
+control-options ::= (comma "\"notifyOnChange\"" colon bool)? (comma disabled-field)?
+button ::= "\"button\"" comma label-field (comma disabled-field)?
+markdown ::= "\"markdown\"" (comma label-field)? (comma text-field)?
+label ::= "\"label\"" comma label-field (comma text-field)?
+progress ::= "\"progress\"" (comma label-field)? (comma progress-field)?
+divider ::= "\"divider\""
+section ::= "\"section\"" (comma label-field)? comma children-field "[" ws id (comma id){0,15} ws "]"
+row ::= "\"row\"" comma children-field "[" ws id (comma id){0,3} ws "]"
+list ::= "\"list\"" (comma label-field)? collection-options (comma "\"rows\"" colon "[" ws (list-item (comma list-item){0,255})? ws "]")?
+grid ::= "\"grid\"" (comma label-field)? (comma "\"gridColumns\"" colon [1-6])? collection-options (comma "\"rows\"" colon "[" ws (grid-item (comma grid-item){0,255})? ws "]")?
+table ::= "\"table\"" (comma label-field)? comma "\"tableHeaders\"" colon "[" ws string (comma string){1,5} ws "]" collection-options (comma "\"rows\"" colon "[" ws (table-item (comma table-item){0,255})? ws "]")?
+collection-options ::= (comma empty-text-field)? (comma has-more-field)? (comma disabled-field)?
+metadata ::= "\"metadata\"" (comma label-field)? (comma metadata-field)?
+image ::= "\"image\"" (comma label-field)? (comma image-field)?
+
+kind ::= "\"type\"" colon
+revision-field ::= comma "\"revision\"" colon revision
+id-field ::= "\"id\"" colon id
+label-field ::= "\"label\"" colon string
+text-field ::= "\"text\"" colon string
+progress-field ::= "\"progress\"" colon fraction
+disabled-field ::= "\"disabled\"" colon bool
+value-field ::= "\"value\"" colon (string | bool | integer)
+children-field ::= "\"children\"" colon
+options-field ::= "\"options\"" colon "[" ws option (comma option){0,23} ws "]"
+option ::= "{" ws id-field comma label-field ws "}"
+empty-text-field ::= "\"emptyText\"" colon string
+has-more-field ::= "\"hasMore\"" colon bool
+metadata-field ::= "\"metadata\"" colon "[" ws (metadata-item (comma metadata-item){0,31})? ws "]"
+metadata-item ::= "{" ws id-field comma label-field comma "\"value\"" colon string ws "}"
+rows-field ::= "\"rows\"" colon "[" ws (any-item (comma any-item){0,255})? ws "]"
+any-item ::= list-item | table-item
+item-head ::= "{" ws id-field comma "\"title\"" colon string
+item-decoration ::= (comma "\"subtitle\"" colon string)? (comma "\"symbol\"" colon id)?
+list-item ::= item-head item-decoration (comma "\"accessory\"" colon string)? ws "}"
+grid-item ::= item-head item-decoration ws "}"
+table-item ::= item-head comma "\"cells\"" colon "[" ws string (comma string){0,4} ws "]" ws "}"
+image-field ::= "\"image\"" colon base64
+base64 ::= "\"" (quartet+ | quartet* ([A-Za-z0-9+/]{2} "==" | [A-Za-z0-9+/]{3} "=")) "\""
+quartet ::= [A-Za-z0-9+/]{4}
+
+ws ::= [ \t]*
+colon ::= ws ":" ws
+comma ::= ws "," ws
+id ::= "\"" [A-Za-z0-9._-]{1,96} "\""
+revision ::= [1-9] [0-9]{0,18}
+integer ::= "-"? ("0" | revision)
+fraction ::= "0" ("." [0-9]+)? | "1" ("." "0"+)?
+day ::= "\"" [0-9]{4} "-" [0-9]{2} "-" [0-9]{2} "\""
+bool ::= "true" | "false"
+string ::= "\"" ([^"\\\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}))* "\""

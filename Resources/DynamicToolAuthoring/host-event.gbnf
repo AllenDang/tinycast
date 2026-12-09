@@ -1,0 +1,20 @@
+# Tinycast Dynamic Tools v2: one canonical host-to-backend JSON line.
+# Real host events may use a different key order; decode them as JSON objects.
+root ::= ws (hello | activate | select | change | load-more) ws ("\r"? "\n")?
+hello ::= "{" ws kind "\"hello\"" comma "\"version\"" colon "2" ws "}"
+activate ::= "{" ws kind "\"activate\"" event-target event-values ws "}"
+select ::= "{" ws kind "\"select\"" event-target comma "\"row\"" colon id event-values ws "}"
+change ::= "{" ws kind "\"change\"" event-target event-values ws "}"
+load-more ::= "{" ws kind "\"loadMore\"" event-target event-values ws "}"
+kind ::= "\"type\"" colon
+event-target ::= comma "\"revision\"" colon revision comma "\"source\"" colon id
+event-values ::= comma "\"values\"" colon "{" ws (input (comma input){0,47})? ws "}"
+input ::= id colon (string | bool | integer)
+ws ::= [ \t]*
+colon ::= ws ":" ws
+comma ::= ws "," ws
+id ::= "\"" [A-Za-z0-9._-]{1,96} "\""
+revision ::= [1-9] [0-9]{0,18}
+integer ::= "-"? ("0" | revision)
+bool ::= "true" | "false"
+string ::= "\"" ([^"\\\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}))* "\""

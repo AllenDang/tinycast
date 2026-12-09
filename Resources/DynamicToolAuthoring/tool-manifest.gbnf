@@ -1,0 +1,8 @@
+# Tinycast Dynamic Tools v2: canonical tool.json. See README.md.
+root ::= ws "{" ws "\"version\"" colon "2" comma "\"id\"" colon id comma "\"name\"" colon string comma "\"keyword\"" colon id comma "\"entry\"" colon entry ws "}" ws
+ws ::= [ \t\r\n]*
+colon ::= ws ":" ws
+comma ::= ws "," ws
+id ::= "\"" [A-Za-z0-9._-]{1,96} "\""
+entry ::= "\"" [A-Za-z0-9_-] [A-Za-z0-9._-]{0,95} "\""
+string ::= "\"" ([^"\\\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}))* "\""
