@@ -31,6 +31,7 @@ control-options ::= (comma "\"notifyOnChange\"" colon bool)? (comma disabled-fie
 button ::= "\"button\"" comma label-field (comma disabled-field)?
 markdown ::= "\"markdown\"" (comma label-field)? (comma text-field)?
 label ::= "\"label\"" comma label-field (comma text-field)?
+# Omit the numeric progress field for a native spinner; include it for a progress bar.
 progress ::= "\"progress\"" (comma label-field)? (comma progress-field)?
 divider ::= "\"divider\""
 spacer ::= "\"spacer\""

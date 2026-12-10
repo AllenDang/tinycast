@@ -42,6 +42,7 @@ def check_casebook(validate):
         {"id": "text", "type": "label", "label": "Status", "text": "Ready"},
         {"id": "md", "type": "markdown", "text": "# Answer"},
         {"id": "p", "type": "progress", "progress": 0.25},
+        {"id": "busy", "type": "progress", "label": "Generating…"},
         {"id": "divider", "type": "divider"},
         {"id": "list", "type": "list", "emptyText": "Empty", "hasMore": True,
          "rows": [dict(tile, accessory="New")]},
@@ -72,6 +73,7 @@ def check_casebook(validate):
         {"target": "list", "op": "append", "rows": [tile]},
         {"target": "list", "op": "replace", "emptyText": "Done", "hasMore": False},
         {"target": "pick", "op": "replace", "value": "one", "options": [{"id": "one", "label": "One"}]},
+        {"target": "busy", "op": "replace", "progress": 0.5},
         {"target": "meta", "op": "replace", "metadata": [metadata]},
         {"target": "pic", "op": "replace", "label": "Preview", "image": "AAA="},
     ]}))

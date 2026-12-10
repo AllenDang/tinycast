@@ -64,7 +64,7 @@ v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`
 | `image` | 可选 `label` 和 `image`（PNG/JPEG 原始数据的 Base64 字符串） | 只显示数据，不读取本地路径或远程 URL |
 | `label` | `label` 标题，可选 `text` 纯文本说明 | 无 |
 | `markdown` | 可选 `label`、`text`，支持流式追加 | 可选择文本；不加载外链图片或打开链接 |
-| `progress` | 可选 `label`、`progress`（`0...1`，省略表示不定进度） | 无 |
+| `progress` | 可选 `label`、`progress`（`0...1` 显示进度条；省略该字段显示原生圆形 spinner） | 无 |
 | `section`、`row` | `children`，只有 `section` 可提供 `label` | 原生分组或横向布局 |
 | `divider`、`spacer` | 只需 `id`、`type`；可选 `layout` | 分隔线或伸缩空白 |
 

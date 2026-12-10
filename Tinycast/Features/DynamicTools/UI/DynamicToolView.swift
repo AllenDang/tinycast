@@ -181,6 +181,7 @@ private struct DynamicToolElement: View {
                 ProgressView(value: progress) { Text(component.label ?? "Progress") }
             } else {
                 ProgressView { Text(component.label ?? "Progress") }
+                    .progressViewStyle(.circular)
             }
         case .label:
             VStack(alignment: component.layout?.textAlignment?.frame.horizontal ?? .leading,

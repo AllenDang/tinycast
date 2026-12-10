@@ -128,8 +128,11 @@ tool again starts a fresh session with a new `hello`.
   Form values are strings, booleans, or integers. Date values have the form `YYYY-MM-DD` and the
   initial date is required. `picker` values are IDs in `options`. `stepper` needs integer `min` and
   `max` and stays between them. Text inputs use `value`, not `text`, to set initial content.
-- **Display:** `label` (title and optional text), `markdown`, `progress`, `metadata`, `image`. Progress
-  is `0...1`, or omit it for indeterminate. Metadata items have `id`, `label`, and `value`.
+- **Display:** `label` (title and optional text), `markdown`, `progress`, `metadata`, `image`. A
+  `progress` component shows a progress bar when its `progress` field is a number from `0` to `1`.
+  Omit that field to show a native spinner, e.g. `{"id":"busy","type":"progress","label":"Generating…"}`.
+  A `replace` update can set a number once progress is known; to show the spinner again, send a
+  new `view` without that field. Metadata items have `id`, `label`, and `value`.
   `image` is Base64-encoded PNG/JPEG, not a URL or path. Keep it within 40 KiB decoded and 4096 pixels
   per axis; at most four image components per view. No remote Markdown images, embedded WebKit,
   Quick Look, audio/video, or arbitrary styling in this protocol.
