@@ -49,7 +49,7 @@ v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`
 
 | `type` | 字段 | 交互 |
 | --- | --- | --- |
-| `text`、`multiline` | `label`，可选字符串 `value`，可选 `disabled` | 草稿随下次按钮、列表或离散控件事件送给后端；不逐键发送 |
+| `text`、`multiline` | `label`，可选字符串 `value`，可选 `disabled`、`showLabel` | 草稿随下次按钮、列表或离散控件事件送给后端；不逐键发送 |
 | `search` | `label`，可选字符串 `value`、`disabled` | 用户停止输入约 200ms 后发出 `change`；后端过滤并更新结果 |
 | `password` | `label`，可选字符串 `value`、`disabled` | 掩码输入，只随 `activate` 发送，不进入搜索、选择、分页或变更消息 |
 | `date` | `label`，必填 `value`（公历 `YYYY-MM-DD`，无时间和时区），可选 `notifyOnChange`、`disabled` | 原生日期输入；可发送 `change` |
@@ -64,7 +64,7 @@ v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`
 | `image` | 可选 `label` 和 `image`（PNG/JPEG 原始数据的 Base64 字符串） | 只显示数据，不读取本地路径或远程 URL |
 | `label` | `label` 标题，可选 `text` 纯文本说明 | 无 |
 | `markdown` | 可选 `label`、`text`，支持流式追加 | 可选择文本；不加载外链图片或打开链接 |
-| `progress` | 可选 `label`、`progress`（`0...1` 显示进度条；省略该字段显示原生圆形 spinner） | 无 |
+| `progress` | 可选 `label`、`progress`、`controlSize`、`showLabel`（见下方） | 无 |
 | `section`、`row` | `children`，只有 `section` 可提供 `label` | 原生分组或横向布局 |
 | `divider`、`spacer` | 只需 `id`、`type`；可选 `layout` | 分隔线或伸缩空白 |
 
@@ -85,6 +85,24 @@ v2 允许发新的完整 `view`，从而增加、删除和重新排列组件。`
 例如，聊天消息可以分别用独立的 Markdown 组件展示。给用户消息设置 `alignment: "trailing"`、
 `textAlignment: "leading"` 和 `maxWidth: 380`，在从左到右的界面中即可让消息靠右而文字左对齐。
 横排里也可以用 `spacer` 把相邻控件推向两边。
+
+对 `text` 和 `multiline`，在完整 `view` 中设置 `showLabel: false` 可隐藏输入框上方的标题；
+必填的 `label` 仍用作框内占位提示和辅助功能名称。省略 `showLabel` 时继续显示标题。
+
+`progress` 为 `0...1` 时显示进度条，省略时由 Tinycast 播放原生圆形 spinner，无需逐帧更新。
+`controlSize` 接受 `mini`、`small`、`regular`、`large`、`extraLarge`，省略则沿用系统控件尺寸。
+`showLabel` 默认为 `true`，设为 `false` 只隐藏可见标签，仍为辅助功能保留 `label`（未提供时为 `Progress`）。
+进度控件的这两个选项修改时要发送更高 `revision` 的完整 `view`。例如，把以下组件放入 `components`，
+即可在右侧显示「小转圈 + AI 正在思考…」：
+
+```json
+[
+  {"id":"thinking","type":"row","children":["spinner","status"],
+   "layout":{"verticalAlignment":"center","distribution":"trailing","spacing":"sm"}},
+  {"id":"spinner","type":"progress","label":"等待回答","controlSize":"small","showLabel":false},
+  {"id":"status","type":"label","label":"AI 正在思考…"}
+]
+```
 
 `list`、`grid` 的行接受 `id`、`title` 和可选 `subtitle`、`symbol`；列表还支持尾部 `accessory` 文本。
 集合为空时显示 `emptyText`（默认 `No results`）；当 `hasMore: true` 时显示 **Load More**，点击发送

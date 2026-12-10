@@ -44,6 +44,8 @@ Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它�
 **Settings → Dynamic Tools → Authoring Guide → Show Files** 在 Finder 打开该目录。
 任何渠道的 app 都将它打包在 `Contents/Resources/DynamicToolAuthoring/`。从 `README.md` 开始，目录里有
 三份用于约束生成或参考的 GBNF，以及可复制到 Tools 的离线 Echo 示例。打包不会安装或执行该示例。
+编写工具时，以目标安装版本随附的资料为 Tinycast UI DSL 和协议的唯一依据，不读 Tinycast 源码或仓库资料。
+若 DSL 无法实现某项 UI，停止实现该部分，输出简短需求（期望行为、DSL 缺口、所需的最小宿主能力），不要硬凑。
 
 ## JSON Lines 协议
 

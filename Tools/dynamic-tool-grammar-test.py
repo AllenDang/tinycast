@@ -69,6 +69,31 @@ def check_casebook(validate):
                                    "footer": "section", "components": components}))
     validate("backend-line", line({"type": "view", "version": 2, "revision": 1, "followBottom": "true",
                                    "components": components}), False)
+    thinking = [
+        {"id": "thinking", "type": "row", "children": ["spinner", "status"],
+         "layout": {"verticalAlignment": "center", "distribution": "trailing", "spacing": "sm"}},
+        {"id": "spinner", "type": "progress", "label": "等待回答", "controlSize": "small", "showLabel": False},
+        {"id": "status", "type": "label", "label": "AI 正在思考…"},
+    ]
+    validate("backend-line", line(dict(view, components=thinking)))
+    for size in ("mini", "small", "regular", "large", "extraLarge"):
+        bar = {"id": "p", "type": "progress", "progress": 0.25, "controlSize": size, "showLabel": True}
+        validate("backend-line", line(dict(view, components=[bar])))
+    spinner = {"id": "spinner", "type": "progress"}
+    status = {"id": "status", "type": "label", "label": "Thinking"}
+    for invalid in (dict(spinner, controlSize="compact"), dict(spinner, showLabel="false"),
+                    dict(status, controlSize="small"), dict(status, showLabel=False)):
+        validate("backend-line", line(dict(view, components=[invalid])), False)
+    for kind in ("text", "multiline"):
+        field = {"id": "prompt", "type": kind, "label": "Message", "value": "", "disabled": False,
+                 "showLabel": False, "layout": {"width": "fill"}}
+        validate("backend-line", line(dict(view, components=[field])))
+        validate("backend-line", line(dict(view, components=[dict(field, showLabel="false")])), False)
+        del field["label"]
+        validate("backend-line", line(dict(view, components=[field])), False)
+    for kind in ("search", "password"):
+        field = {"id": "x", "type": kind, "label": "Input", "showLabel": False}
+        validate("backend-line", line(dict(view, components=[field])), False)
     validate("backend-line", line({"type": "batch", "revision": 1, "updates": [
         {"target": "list", "op": "append", "rows": [tile]},
         {"target": "list", "op": "replace", "emptyText": "Done", "hasMore": False},

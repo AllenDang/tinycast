@@ -22,7 +22,8 @@ after-more ::= (comma metadata-field)? after-metadata
 after-metadata ::= (comma image-field)?
 
 component ::= "{" ws id-field comma kind (text-input | date | toggle | picker | stepper | button | markdown | label | progress | divider | section | row | list | grid | table | metadata | image | spacer) (comma layout-field)? ws "}"
-text-input ::= ("\"text\"" | "\"multiline\"" | "\"search\"" | "\"password\"") comma label-field (comma "\"value\"" colon string)? (comma disabled-field)?
+text-input ::= ("\"text\"" | "\"multiline\"") text-input-fields (comma show-label-field)? | ("\"search\"" | "\"password\"") text-input-fields
+text-input-fields ::= comma label-field (comma "\"value\"" colon string)? (comma disabled-field)?
 date ::= "\"date\"" comma label-field comma "\"value\"" colon day control-options
 toggle ::= "\"toggle\"" comma label-field (comma "\"value\"" colon bool)? control-options
 picker ::= "\"picker\"" comma label-field comma options-field (comma "\"value\"" colon id)? control-options
@@ -32,7 +33,7 @@ button ::= "\"button\"" comma label-field (comma disabled-field)?
 markdown ::= "\"markdown\"" (comma label-field)? (comma text-field)?
 label ::= "\"label\"" comma label-field (comma text-field)?
 # Omit the numeric progress field for a native spinner; include it for a progress bar.
-progress ::= "\"progress\"" (comma label-field)? (comma progress-field)?
+progress ::= "\"progress\"" (comma label-field)? (comma progress-field)? (comma control-size-field)? (comma show-label-field)?
 divider ::= "\"divider\""
 spacer ::= "\"spacer\""
 section ::= "\"section\"" (comma label-field)? comma children-field "[" ws id (comma id){0,15} ws "]"
@@ -82,6 +83,8 @@ id-field ::= "\"id\"" colon id
 label-field ::= "\"label\"" colon string
 text-field ::= "\"text\"" colon string
 progress-field ::= "\"progress\"" colon fraction
+control-size-field ::= "\"controlSize\"" colon ("\"mini\"" | "\"small\"" | "\"regular\"" | "\"large\"" | "\"extraLarge\"")
+show-label-field ::= "\"showLabel\"" colon bool
 disabled-field ::= "\"disabled\"" colon bool
 value-field ::= "\"value\"" colon (string | bool | integer)
 children-field ::= "\"children\"" colon

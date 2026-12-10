@@ -7,6 +7,12 @@ source. Nothing here is installed as a tool or run automatically.
 
 ## Read these files
 
+Use this folder from the **installed Tinycast app you are targeting** (`Contents/Resources/DynamicToolAuthoring/`)
+as the only reference for Tinycast's UI DSL and protocol. Use the path from **Copy Dynamic Tool
+Authoring Path** if you don't have it. If you cannot read the folder, ask for the path or a copy of
+its contents. Do not read or search Tinycast's source code, repository, unpackaged examples, or
+docs from another version; undocumented behavior is not part of the tool contract.
+
 | File | Use |
 | --- | --- |
 | [`tool-manifest.gbnf`](tool-manifest.gbnf) | Constrain generation of one `tool.json` manifest. |
@@ -19,6 +25,14 @@ physical JSON line**, with an optional ending LF or CRLF. They produce a canonic
 key order is not significant on the real wire. Decode incoming events with a JSON parser, not a
 regex or the canonical event grammar. Neither grammar substitutes for Tinycast's validation of
 cross-references, layout cycles, types of patch targets, date validity, or byte limits.
+
+## If the UI DSL cannot express the request
+
+Use documented components and layout together where they fit. If the requested UI still needs a
+missing capability, stop on that part and return a short **Tinycast feature request**: describe the
+desired user-visible behavior, what the bundled DSL cannot express, and the smallest host-side
+capability that would unblock it. Don't invent fields or components, fake native controls with
+text or images, or drive animations with repeated updates. Don't silently substitute a different UI.
 
 ## Package and run a tool
 
@@ -128,11 +142,18 @@ tool again starts a fresh session with a new `hello`.
   Form values are strings, booleans, or integers. Date values have the form `YYYY-MM-DD` and the
   initial date is required. `picker` values are IDs in `options`. `stepper` needs integer `min` and
   `max` and stays between them. Text inputs use `value`, not `text`, to set initial content.
+  For `text` and `multiline`, set `"showLabel":false` in the `view` to hide the heading above
+  the input. The required `label` still provides the placeholder and accessibility name.
 - **Display:** `label` (title and optional text), `markdown`, `progress`, `metadata`, `image`. A
   `progress` component shows a progress bar when its `progress` field is a number from `0` to `1`.
-  Omit that field to show a native spinner, e.g. `{"id":"busy","type":"progress","label":"Generating…"}`.
-  A `replace` update can set a number once progress is known; to show the spinner again, send a
-  new `view` without that field. Metadata items have `id`, `label`, and `value`.
+  Omit that field for a native spinner animated by Tinycast; don't send animation frames.
+  `progress` also accepts optional `controlSize` (`mini`, `small`, `regular`, `large`, `extraLarge`;
+  omit to inherit the system size) and `showLabel` (default `true`; `false` hides only the visual
+  label). For example, `{"id":"busy","type":"progress","label":"Waiting for a reply","controlSize":"small","showLabel":false}`
+  can sit before a separate status `label` in a `row` with `verticalAlignment: "center"` and
+  `distribution: "trailing"`. These appearance fields are set in `view`, not `replace` updates.
+  Use `replace` to set a numeric `progress` once known; send a new `view` without that number to
+  return to a spinner. Metadata items have `id`, `label`, and `value`.
   `image` is Base64-encoded PNG/JPEG, not a URL or path. Keep it within 40 KiB decoded and 4096 pixels
   per axis; at most four image components per view. No remote Markdown images, embedded WebKit,
   Quick Look, audio/video, or arbitrary styling in this protocol.
@@ -152,8 +173,13 @@ text returned by the backend. See the bundled grammar for the permitted canonica
 
 ## Prompt for a coding AI
 
-> Read README.md, the three .gbnf files, and Echo.tinycast-tool in this folder. Make a runnable
-> Tinycast v2 .tinycast-tool package for the task I describe. Use the grammar for the manifest and
-> backend messages, and a JSON parser for stdin events. Read the optional launch `argument` in `hello`,
-> send the initial view under revision 1, flush every line, and keep all business logic in the backend. Test an input event
-> locally by piping JSON Lines to the entry. Do not embed credentials or invent additional components.
+> Use only the authoring folder from my installed Tinycast app as the reference for Tinycast's UI
+> DSL and protocol. Read its README, three GBNF files, and bundled Echo example. If you don't have
+> that folder, ask me for it. Don't inspect Tinycast's source code, repository, or external docs.
+> If the documented DSL can't express the requested UI, stop on that part and return a brief
+> Tinycast feature request: the desired behavior, the DSL gap, and the smallest host capability
+> needed. Don't force a workaround or invent fields or components.
+> For supported behavior, make a runnable Tinycast v2 `.tinycast-tool` package. Use the grammars
+> for the manifest and backend messages, and parse stdin events as JSON. Read the optional `hello`
+> `argument`, send the initial view at revision 1, and flush every line. Keep business logic in the
+> backend, test with JSON Lines piped to the entry, and don't embed credentials.

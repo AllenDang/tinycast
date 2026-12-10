@@ -40,6 +40,8 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
         case search, password, date, grid, table, metadata, image, spacer
     }
 
+    enum ProgressControlSize: String, Decodable, Sendable { case mini, small, regular, large, extraLarge }
+
     struct Layout: Decodable, Equatable, Sendable {
         enum Horizontal: String, Decodable, Sendable { case leading, center, trailing }
         enum Vertical: String, Decodable, Sendable { case top, center, bottom, firstTextBaseline, lastTextBaseline }
@@ -75,6 +77,8 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
     var text: String?
     var rows: [DynamicToolRow]?
     var progress: Double?
+    var controlSize: ProgressControlSize?
+    var showLabel: Bool?
     var disabled: Bool?
     var value: DynamicToolValue?
     var options: [DynamicToolOption]?
@@ -129,10 +133,13 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
     func validate() throws {
         let needsLabel = isInput || type == .button || type == .label
         let allowsLabel = type != .divider && type != .row && type != .spacer
+        let allowsShowLabel = type == .progress || type == .text || type == .multiline
         let validBounds = type == .stepper ? numberRange != nil : min == nil && max == nil
         guard DynamicToolManifest.isIdentifier(id), label.map(DynamicToolManifest.isLabel) ?? true,
             !needsLabel || label != nil, allowsLabel || label == nil,
-            rows == nil || isCollection, progress == nil || type == .progress,
+            rows == nil || isCollection,
+            (progress == nil && controlSize == nil) || type == .progress,
+            showLabel == nil || allowsShowLabel,
             disabled == nil || isInteractive,
             text == nil || type == .markdown || type == .label,
             (text?.utf8.count ?? 0) <= 256 * 1024,

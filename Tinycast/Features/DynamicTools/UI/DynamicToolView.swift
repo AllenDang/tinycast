@@ -89,6 +89,7 @@ private struct DynamicToolElement: View {
     var fillsSlot = false
     var positionsInSlot = true
     var inheritedAlignment: DynamicToolComponent.Layout.Horizontal?
+    @Environment(\.controlSize) private var controlSize
 
     var body: some View {
         if let component = session.state.component(id: id) {
@@ -132,9 +133,12 @@ private struct DynamicToolElement: View {
         let enabled = session.isConnected && component.disabled != true
         switch component.type {
         case .text, .multiline:
+            let label = component.label ?? "Input"
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text(component.label ?? "Input").font(Theme.Typography.sectionHeader)
-                TextField(component.label ?? "Input", text: textInput,
+                if component.showLabel != false {
+                    Text(label).font(Theme.Typography.sectionHeader)
+                }
+                TextField(label, text: textInput,
                     axis: component.type == .multiline ? .vertical : .horizontal)
                     .lineLimit(component.type == .multiline ? 3...8 : 1...1)
                     .textFieldStyle(.roundedBorder)
@@ -177,12 +181,8 @@ private struct DynamicToolElement: View {
                 .markdownInlineImageProvider(DisabledToolImages())
                 .textSelection(.enabled)
         case .progress:
-            if let progress = component.progress {
-                ProgressView(value: progress) { Text(component.label ?? "Progress") }
-            } else {
-                ProgressView { Text(component.label ?? "Progress") }
-                    .progressViewStyle(.circular)
-            }
+            progressIndicator(component)
+                .controlSize(component.controlSize?.swiftUI ?? controlSize)
         case .label:
             VStack(alignment: component.layout?.textAlignment?.frame.horizontal ?? .leading,
                 spacing: Theme.Spacing.xs) {
@@ -249,6 +249,25 @@ private struct DynamicToolElement: View {
         }
     }
 
+    @ViewBuilder
+    private func progressIndicator(_ component: DynamicToolComponent) -> some View {
+        let label = Text(component.label ?? "Progress")
+        if component.showLabel == false {
+            Group {
+                if let progress = component.progress {
+                    ProgressView(value: progress)
+                } else {
+                    ProgressView().progressViewStyle(.circular)
+                }
+            }
+            .accessibilityLabel(label)
+        } else if let progress = component.progress {
+            ProgressView(value: progress) { label }
+        } else {
+            ProgressView { label }.progressViewStyle(.circular)
+        }
+    }
+
     private var textInput: Binding<String> {
         binding(fallback: "", read: { $0.text }, make: DynamicToolValue.text)
     }
@@ -278,6 +297,18 @@ private struct DynamicToolElement: View {
 private struct DisabledToolImages: ImageProvider, InlineImageProvider {
     func makeImage(url: URL?) -> some View { EmptyView() }
     func image(with url: URL, label: String) async throws -> Image { throw URLError(.unsupportedURL) }
+}
+
+private extension DynamicToolComponent.ProgressControlSize {
+    var swiftUI: ControlSize {
+        switch self {
+        case .mini: .mini
+        case .small: .small
+        case .regular: .regular
+        case .large: .large
+        case .extraLarge: .extraLarge
+        }
+    }
 }
 
 private extension DynamicToolComponent.Layout.Horizontal {

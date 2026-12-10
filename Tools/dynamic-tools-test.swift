@@ -48,6 +48,8 @@ struct DynamicToolsTest {
         try checkLaunchInvocation()
         try checkFollowBottom()
         try checkLayout()
+        try checkProgress()
+        try checkInputHeadings()
         try await checkCloseEvent(root: root, scanner: scanner, template: ask)
         try checkV2State()
         try checkCollections()
@@ -196,6 +198,75 @@ struct DynamicToolsTest {
             #"{"id":"x","type":"markdown","layout":{"maxWidth":1601}}"#,
             #"{"id":"x","type":"markdown","layout":{"alignment":"up"}}"#,
             #"{"id":"x","type":"spacer","label":"Not a label"}"#,
+        ] {
+            precondition((try? component(invalid)) == nil)
+        }
+    }
+
+    private static func checkProgress() throws {
+        func message(_ source: String) throws -> DynamicToolMessage {
+            try JSONDecoder().decode(DynamicToolMessage.self, from: Data(source.utf8))
+        }
+        func view(_ components: String) throws -> DynamicToolMessage {
+            try message("""
+                {"type":"view","version":2,"revision":1,"components":[\(components)]}
+                """)
+        }
+
+        var state = DynamicToolViewState()
+        try state.apply(view("""
+            {"id":"thinking","type":"row","children":["spinner","status"],
+             "layout":{"verticalAlignment":"center","distribution":"trailing","spacing":"sm"}},
+            {"id":"spinner","type":"progress","label":"等待回答","controlSize":"small","showLabel":false},
+            {"id":"status","type":"label","label":"AI 正在思考…"},
+            {"id":"legacy","type":"progress"},
+            {"id":"bar","type":"progress","progress":0,"showLabel":true}
+            """))
+        precondition(state.roots == ["thinking", "legacy", "bar"])
+        precondition(state.component(id: "spinner")?.progress == nil)
+        precondition(state.component(id: "spinner")?.controlSize == .small)
+        precondition(state.component(id: "spinner")?.showLabel == false)
+        precondition(state.component(id: "spinner")?.label == "等待回答")
+        precondition(state.component(id: "legacy")?.controlSize == nil)
+        precondition(state.component(id: "legacy")?.showLabel == nil)
+        precondition(state.component(id: "bar")?.progress == 0 && state.component(id: "bar")?.showLabel == true)
+
+        try state.apply(message(#"{"type":"update","revision":1,"target":"spinner","op":"replace","progress":0.5}"#))
+        precondition(state.component(id: "spinner")?.progress == 0.5)
+        precondition(state.component(id: "spinner")?.controlSize == .small)
+        precondition(state.component(id: "spinner")?.showLabel == false)
+
+        for invalid in [
+            #"{"id":"x","type":"progress","controlSize":"compact"}"#,
+            #"{"id":"x","type":"progress","showLabel":"false"}"#,
+            #"{"id":"x","type":"label","label":"Status","controlSize":"small"}"#,
+            #"{"id":"x","type":"label","label":"Status","showLabel":false}"#,
+        ] {
+            var fresh = DynamicToolViewState()
+            precondition((try? fresh.apply(view(invalid))) == nil)
+        }
+    }
+
+    private static func checkInputHeadings() throws {
+        func component(_ source: String) throws -> DynamicToolComponent {
+            let component = try JSONDecoder().decode(DynamicToolComponent.self, from: Data(source.utf8))
+            try component.validate()
+            return component
+        }
+
+        let multiline = try component(#"{"id":"prompt","type":"multiline","label":"消息","showLabel":false}"#)
+        precondition(multiline.showLabel == false && multiline.label == "消息" && multiline.isTextInput)
+        let text = try component(#"{"id":"text","type":"text","label":"Title","showLabel":false}"#)
+        precondition(text.showLabel == false)
+        let legacy = try component(#"{"id":"prompt","type":"multiline","label":"Message"}"#)
+        precondition(legacy.showLabel == nil)
+
+        for invalid in [
+            #"{"id":"x","type":"multiline","showLabel":false}"#,
+            #"{"id":"x","type":"multiline","label":"Message","showLabel":"false"}"#,
+            #"{"id":"x","type":"text","label":"Title","controlSize":"small"}"#,
+            #"{"id":"x","type":"search","label":"Search","showLabel":false}"#,
+            #"{"id":"x","type":"password","label":"Password","showLabel":false}"#,
         ] {
             precondition((try? component(invalid)) == nil)
         }
