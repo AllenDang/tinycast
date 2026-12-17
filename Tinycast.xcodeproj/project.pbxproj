@@ -206,7 +206,6 @@
 		E4B18EBFFD009B2CAFF4BA9B /* PanelTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E25B87C692D5FEE1FBF994 /* PanelTransition.swift */; };
 		E63AA3E7A400CB81FBFC3214 /* RaycastFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09A0608AC763EBC26216118 /* RaycastFormat.swift */; };
 		E8CB7624CCA5905AF1A4FAD9 /* AppCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BECF24B674F9458E4A876DA /* AppCore.swift */; };
-		E9BA43E5F9A3A33A08EBE760 /* DynamicToolDialogHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BADACF991CD13E198B6DD05 /* DynamicToolDialogHeader.swift */; };
 		EA2587800F2CA347788C6F8C /* UninstallScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0508EBDFD6E59370AB2E5B7 /* UninstallScreen.swift */; };
 		EA89498DA03BDFA3858144BF /* AppActionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C045C66BB654E4CB407A673 /* AppActionsMenu.swift */; };
 		ED8F95F1DD62F0A6512D2619 /* LauncherItemsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DCAF8572307345A74E5C3A /* LauncherItemsCard.swift */; };
@@ -378,7 +377,6 @@
 		9A5813C6BEF92E3ABA83F587 /* ClipboardList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardList.swift; sourceTree = "<group>"; };
 		9A7F606D7F71B6FC0CC6ABC8 /* UninstallScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallScanner.swift; sourceTree = "<group>"; };
 		9AAFBFA70EF62B67F7357E0E /* UninstallCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallCoordinator.swift; sourceTree = "<group>"; };
-		9BADACF991CD13E198B6DD05 /* DynamicToolDialogHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicToolDialogHeader.swift; sourceTree = "<group>"; };
 		9C37CCD024267EB21876C7E9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		9D134673CB1B563A3758FC37 /* UninstallRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallRunner.swift; sourceTree = "<group>"; };
 		9DDBCEACF6D58C8247D61502 /* LegacyFeatureCleanupRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyFeatureCleanupRunner.swift; sourceTree = "<group>"; };
@@ -620,7 +618,6 @@
 				B06EB86236D25CFA43D2DB27 /* DynamicToolComposition.swift */,
 				E86733A2C85CE5B7CD7BCB66 /* DynamicToolCoordinator.swift */,
 				AEC0B7CBF9E5B830592A9A24 /* DynamicToolDialogController.swift */,
-				9BADACF991CD13E198B6DD05 /* DynamicToolDialogHeader.swift */,
 				3784EF0E7AC3004B0737925B /* DynamicToolDrag.swift */,
 				E4FB5ED457A953BF2B36D9BD /* DynamicToolDropTarget.swift */,
 				6BDD5CB805F8A79D743D2E42 /* DynamicToolFilePicker.swift */,
@@ -1465,7 +1462,6 @@
 				5C45C201D63E27356CF5FBFE /* DynamicToolCoordinator.swift in Sources */,
 				B4B52DF7F4E37411814EDE45 /* DynamicToolDate.swift in Sources */,
 				5C1202E462D0F75BBF1C4699 /* DynamicToolDialogController.swift in Sources */,
-				E9BA43E5F9A3A33A08EBE760 /* DynamicToolDialogHeader.swift in Sources */,
 				17F4EA20A9770ACD1209FE93 /* DynamicToolDrag.swift in Sources */,
 				0A311140DB22924A88009D5C /* DynamicToolDropTarget.swift in Sources */,
 				E1FF26679A4CAE9F881A034D /* DynamicToolFilePicker.swift in Sources */,

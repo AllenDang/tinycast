@@ -21,23 +21,24 @@ struct DynamicToolDialogAttachment: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            controller.attach(to: window)
+            controller.attach(to: window as? AuxWindow)
         }
     }
 }
 
 @MainActor
-private final class DynamicToolDialogController {
-    private weak var parent: NSWindow?
+private final class DynamicToolDialogController: NSObject, NSWindowDelegate {
+    private weak var parent: AuxWindow?
     private weak var session: DynamicToolSession?
     private var desiredDialog: DynamicToolDialog?
-    private var sheet: DynamicToolSheet?
+    private var dialogWindow: DynamicToolDialogWindow?
+    private weak var ownerResponder: NSResponder?
     private var observers: [NotificationToken] = []
     private var reconcileScheduled = false
 
-    func attach(to window: NSWindow?) {
+    func attach(to window: AuxWindow?) {
         guard parent !== window else { return }
-        closeSheet()
+        closeDialog(restoreFocus: false)
         observers.removeAll()
         parent = window
         guard let window else { return }
@@ -57,7 +58,7 @@ private final class DynamicToolDialogController {
 
     func update(session: DynamicToolSession, dialog: DynamicToolDialog?) {
         self.session = session
-        guard desiredDialog != dialog || (dialog != nil && sheet == nil) else { return }
+        guard desiredDialog != dialog || (dialog != nil && dialogWindow == nil) else { return }
         desiredDialog = dialog
         scheduleReconcile()
     }
@@ -74,66 +75,145 @@ private final class DynamicToolDialogController {
 
     private func reconcile() {
         guard let parent, let session, let dialog = session.presentedDialog else {
-            closeSheet()
+            closeDialog(restoreFocus: true)
             return
         }
-        let available = (parent.screen ?? NSScreen.main)?.visibleFrame.size
-        let inset = Theme.Spacing.xxl * 2
-        let size = CGSize(width: min(CGFloat(dialog.width), available.map { max(1, $0.width - inset) } ?? .infinity),
-            height: min(CGFloat(dialog.height), available.map { max(1, $0.height - inset) } ?? .infinity))
-        if let sheet, sheet.dialogID == dialog.id {
-            sheet.title = dialog.title
-            if sheet.contentView?.frame.size != size { sheet.setContentSize(size) }
+        let screen = (parent.screen ?? NSScreen.main)?.visibleFrame
+        if let dialogWindow, dialogWindow.dialogID == dialog.id {
+            dialogWindow.update(dialog, on: screen)
             return
         }
-        closeSheet()
         guard parent.attachedSheet == nil else { return }
-        let window = DynamicToolSheet(dialogID: dialog.id, size: size)
-        window.title = dialog.title
-        let hosted = NSHostingView(rootView: DynamicToolView(session: session, dialogID: dialog.id) { [weak self] in
-            self?.dismiss(id: dialog.id)
-        })
+        let focusDialog = parent.isKeyWindow || dialogWindow?.ownsKeyFocus == true
+        if dialogWindow == nil { ownerResponder = parent.firstResponder }
+        detachDialog()
+
+        let window = DynamicToolDialogWindow(dialogID: dialog.id, title: dialog.title,
+            size: DynamicToolDialogWindow.contentSize(for: dialog, on: screen), resizable: dialog.resizable == true)
+        let hosted = NSHostingView(rootView: DynamicToolView(session: session, dialogID: dialog.id))
         hosted.sizingOptions = []
         window.contentView = hosted
-        window.dismiss = { [weak self] in self?.dismiss(id: dialog.id) }
-        sheet = window
-        parent.beginSheet(window)
+        window.delegate = self
+        dialogWindow = window
+        window.present(ownedBy: parent, on: screen, key: focusDialog)
     }
 
-    private func dismiss(id: String) {
-        guard sheet?.dialogID == id, sheet?.attachedSheet == nil else { return }
-        session?.dismissDialog(id: id)
-        closeSheet()
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let dialogWindow, sender === dialogWindow, dialogWindow.attachedSheet == nil else { return false }
+        session?.dismissDialog(id: dialogWindow.dialogID)
+        closeDialog(restoreFocus: true)
+        return false
     }
 
-    private func closeSheet() {
-        guard let sheet else { return }
-        self.sheet = nil
-        if let child = sheet.attachedSheet {
-            sheet.endSheet(child, returnCode: .cancel)
-            child.orderOut(nil)
+    private func closeDialog(restoreFocus: Bool) {
+        let returnToOwner = restoreFocus && dialogWindow?.ownsKeyFocus == true
+        detachDialog()
+        if returnToOwner, NSApp.isActive, let parent, parent.isVisible, !parent.isMiniaturized {
+            if let ownerResponder, parent.firstResponder !== ownerResponder {
+                parent.makeFirstResponder(ownerResponder)
+            }
+            parent.makeKey()
         }
-        sheet.sheetParent?.endSheet(sheet)
-        sheet.orderOut(nil)
+        ownerResponder = nil
+    }
+
+    private func detachDialog() {
+        guard let dialogWindow else { return }
+        self.dialogWindow = nil
+        dialogWindow.delegate = nil
+        dialogWindow.closeOwnedWindow()
     }
 }
 
-private final class DynamicToolSheet: NSWindow {
-    let dialogID: String
-    var dismiss: (() -> Void)?
+final class DynamicToolDialogWindow: NSWindow {
+    private static let nativeStyle: NSWindow.StyleMask = [.titled, .closable]
 
-    init(dialogID: String, size: CGSize) {
+    let dialogID: String
+
+    init(dialogID: String, title: String, size: CGSize, resizable: Bool = false) {
         self.dialogID = dialogID
-        super.init(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView],
-            backing: .buffered, defer: false)
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
+        super.init(contentRect: NSRect(origin: .zero, size: size),
+            styleMask: Self.style(resizable: resizable), backing: .buffered, defer: false)
+        self.title = title
+        tabbingMode = .disallowed
+        collectionBehavior.insert(.fullScreenAuxiliary)
+        isExcludedFromWindowsMenu = true
         isReleasedWhenClosed = false
+        if resizable { setResizeMinimum(for: size) }
+    }
+
+    override var canBecomeMain: Bool { false }
+
+    var ownsKeyFocus: Bool { isKeyWindow || attachedSheet?.isKeyWindow == true }
+
+    private static func style(resizable: Bool) -> StyleMask {
+        resizable ? nativeStyle.union(.resizable) : nativeStyle
+    }
+
+    private func setResizeMinimum(for size: CGSize) {
+        contentMinSize = CGSize(width: min(size.width, CGFloat(DynamicToolDialog.widthRange.lowerBound)),
+            height: min(size.height, CGFloat(DynamicToolDialog.heightRange.lowerBound)))
+    }
+
+    func update(_ dialog: DynamicToolDialog, on screen: CGRect?) {
+        if title != dialog.title { title = dialog.title }
+        let resizable = dialog.resizable == true
+        if styleMask.contains(.resizable) != resizable {
+            styleMask = Self.style(resizable: resizable)
+            if resizable {
+                setResizeMinimum(for: contentRect(forFrameRect: frame).size)
+            } else {
+                contentMinSize = .zero
+            }
+        }
+        guard !resizable else { return }
+        let size = Self.contentSize(for: dialog, on: screen)
+        if contentRect(forFrameRect: frame).size != size { setContentSize(size) }
+        fitFrame(to: screen)
+    }
+
+    static func contentSize(for dialog: DynamicToolDialog, on screen: CGRect?) -> CGSize {
+        guard let screen else { return CGSize(width: dialog.width, height: dialog.height) }
+        let chrome = frameRect(forContentRect: .zero, styleMask: style(resizable: dialog.resizable == true)).size
+        let inset = 2 * Theme.Spacing.xxl
+        return CGSize(width: min(CGFloat(dialog.width), max(1, screen.width - inset - chrome.width)),
+            height: min(CGFloat(dialog.height), max(1, screen.height - inset - chrome.height)))
+    }
+
+    func present(ownedBy owner: AuxWindow, on screen: CGRect?, key: Bool) {
+        setFrameOrigin(CGPoint(x: owner.frame.midX - frame.width / 2, y: owner.frame.midY - frame.height / 2))
+        fitFrame(to: screen)
+        level = owner.level
+        owner.modalChild = self
+        owner.addChildWindow(self, ordered: .above)
+        if key {
+            makeKeyAndOrderFront(nil)
+        } else if owner.isVisible && !owner.isMiniaturized {
+            orderFront(nil)
+        }
+    }
+
+    func fitFrame(to screen: CGRect?) {
+        guard let screen, !screen.contains(frame) else { return }
+        setFrameOrigin(CGPoint(x: max(screen.minX, min(frame.minX, screen.maxX - frame.width)),
+            y: max(screen.minY, min(frame.minY, screen.maxY - frame.height))))
+    }
+
+    func closeOwnedWindow() {
+        if let child = attachedSheet {
+            endSheet(child, returnCode: .cancel)
+            child.orderOut(nil)
+        }
+        if let owner = parent as? AuxWindow {
+            if owner.modalChild === self { owner.modalChild = nil }
+            owner.removeChildWindow(self)
+        }
+        close()
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, Int(event.keyCode) == kVK_Escape, let dismiss {
-            if !event.isARepeat { dismiss() }
+        if event.type == .keyDown, Int(event.keyCode) == kVK_Escape {
+            if !event.isARepeat { performClose(nil) }
             return
         }
         super.sendEvent(event)
@@ -141,8 +221,8 @@ private final class DynamicToolSheet: NSWindow {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
-            event.charactersIgnoringModifiers == "w", let dismiss {
-            if !event.isARepeat { dismiss() }
+            event.charactersIgnoringModifiers == "w" {
+            if !event.isARepeat { performClose(nil) }
             return true
         }
         return super.performKeyEquivalent(with: event)

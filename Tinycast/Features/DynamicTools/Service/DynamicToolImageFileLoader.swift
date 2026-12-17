@@ -12,6 +12,12 @@ actor DynamicToolImageFileLoader {
         return min(maximumDecodedEdge, 2 * max(maxWidth, imageHeight))
     }
 
+    static func viewportPixelBudget(edge: CGFloat, scale: CGFloat) -> Int {
+        let step = 256
+        let requested = min(CGFloat(maximumDecodedEdge), max(1, edge * scale))
+        return min(maximumDecodedEdge, Int(ceil(requested / CGFloat(step))) * step)
+    }
+
     func load(
         _ source: DynamicToolImageSource, pixels: Int, files: DynamicToolMaskFiles,
         selected: DynamicToolMaskFiles.FileIdentity?

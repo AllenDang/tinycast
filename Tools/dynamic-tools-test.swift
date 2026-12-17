@@ -9,6 +9,7 @@ struct DynamicToolsTest {
     static func main() throws {
         try wire()
         try transactions()
+        try resizableDialog()
         try boundsAndPermissions()
         try checkLayout()
         try checkInputHeadings()
@@ -117,6 +118,33 @@ struct DynamicToolsTest {
         precondition(state.inputs["prompt"] == .text(""))
         try state.apply(txn(4, "", presentation: "{}"))
         precondition(state.dialog == nil && state.structureRevision == 3)
+    }
+
+    static func resizableDialog() throws {
+        var state = DynamicToolViewState()
+        let dialog = #"""
+        "id":"preview","title":"Preview","width":640,"height":420,
+        "roots":["photo","note"],"footer":"details","resizable":true
+        """#
+        try state.apply(decode(#"""
+        {"type":"snapshot","version":3,"presentation":{"dialog":{\#(dialog),"fillRoot":"photo"}},"components":[
+          {"id":"photo","type":"image","image":"AA=="},
+          {"id":"note","type":"section","children":["child"]},
+          {"id":"child","type":"label","label":"Nested"},
+          {"id":"details","type":"button","label":"Done"},
+          {"id":"owner","type":"label","label":"Owner"}
+        ]}
+        """#))
+        precondition(state.dialog?.resizable == true && state.dialog?.fillRoot == "photo")
+        for invalid in ["details", "child", "owner", "missing"] {
+            let message = try txn(1, "", presentation: #"{"dialog":{\#(dialog),"fillRoot":"\#(invalid)"}}"#)
+            precondition((try? state.apply(message)) == nil && state.revision == 1 && state.dialog?.fillRoot == "photo")
+        }
+        try state.apply(txn(1, #"{"op":"set","id":"details","fields":{"label":"Updated"}}"#,
+            presentation: #"{"dialog":{\#(dialog),"fillRoot":"photo"}}"#))
+        precondition(state.revision == 2 && state.structureRevision == 1)
+        try state.apply(txn(2, "", presentation: #"{"dialog":{\#(dialog),"fillRoot":"note"}}"#))
+        precondition(state.revision == 3 && state.structureRevision == 2 && state.dialog?.fillRoot == "note")
     }
 
     static func boundsAndPermissions() throws {

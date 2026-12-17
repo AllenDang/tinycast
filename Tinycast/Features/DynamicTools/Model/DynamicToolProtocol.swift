@@ -77,6 +77,8 @@ struct DynamicToolDialog: Codable, Equatable, Sendable {
     let roots: [String]
     let footer: String?
     let apply: String?
+    let resizable: Bool?
+    let fillRoot: String?
 
     static let widthRange = 320...1200
     static let heightRange = 240...900
@@ -87,6 +89,7 @@ struct DynamicToolDialog: Codable, Equatable, Sendable {
         DynamicToolManifest.isIdentifier(id) && DynamicToolManifest.isLabel(title)
             && Self.widthRange.contains(width) && Self.heightRange.contains(height)
             && (1...16).contains(roots.count) && Set(rootIDs).count == rootIDs.count
+            && (fillRoot.map(roots.contains) ?? true)
     }
 }
 

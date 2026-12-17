@@ -125,7 +125,8 @@ struct DynamicToolViewState {
     private func hasSameStructure(as candidate: Self) -> Bool {
         guard roots == candidate.roots, footer == candidate.footer, dialog?.id == candidate.dialog?.id,
             dialog?.roots == candidate.dialog?.roots, dialog?.footer == candidate.dialog?.footer,
-            dialog?.apply == candidate.dialog?.apply, components.count == candidate.components.count else { return false }
+            dialog?.apply == candidate.dialog?.apply, dialog?.fillRoot == candidate.dialog?.fillRoot,
+            components.count == candidate.components.count else { return false }
         return components.allSatisfy { node in
             guard let next = candidate.component(id: node.id) else { return false }
             return node.type == next.type && node.childIDs == next.childIDs && node.accessoryAction?.id == next.accessoryAction?.id

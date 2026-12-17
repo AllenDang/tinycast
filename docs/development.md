@@ -149,13 +149,24 @@ src=Tinycast/Features/DynamicTools
 swiftc -swift-version 6 -I "$products" "$products"/{MarkdownUI,NetworkImage,cmark-gfm,cmark-gfm-extensions}.o \
     "$src"/Model/*.swift "$src"/Service/*.swift \
     $(find "$src/UI" -name '*.swift' ! -name DynamicToolCoordinator.swift) \
-    Tinycast/DesignSystem/{Theme,SymbolImage,VisualEffectView}.swift Tinycast/Platform/NotificationToken.swift \
+    Tinycast/DesignSystem/{Theme,SymbolImage,VisualEffectView}.swift Tinycast/Platform/{NotificationToken,CursorScreen}.swift \
+    Tinycast/Windows/{AuxWindowController,AuxWindowPlacement}.swift \
     Tools/dynamic-tool-transaction-layout-test.swift -o /tmp/tinycast-v3-layout-test
 /tmp/tinycast-v3-layout-test /tmp/tinycast-v3-preview.png
 ```
 
 The counters distinguish SwiftUI body evaluation, layout measurement/placement, and explicit image
 decode. A shared parent can remeasure a sibling without reevaluating its body or decoding its image.
+
+To compare native dialog chrome without a backend or input simulation, use
+`Tools/dynamic-tool-dialog-layout-test.swift` instead of the transaction probe as `swiftc`'s entry
+point. Pass an existing output directory; it writes screenshots of an AppKit sheet and the shipped
+owned dialog window, and checks titlebar presence and the owner's key eligibility.
+
+Use `Tools/dynamic-tool-resize-layout-test.swift` as the entry point for static resize checks. Pass an
+existing output directory for the rendered PNGs. It uses only a local fixture worker and synthetic
+images, resizes AppKit windows programmatically, and checks fitted bounds, same-ID frame retention,
+the event stream, and decode upgrades at a simulated 2× backing scale.
 
 Standalone harnesses:
 

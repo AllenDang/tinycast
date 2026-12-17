@@ -6,13 +6,19 @@ struct DynamicToolImage: View {
     private enum Focus { case primary, accessory }
     private enum ImageKey: Equatable {
         case inline(Data?)
-        case file(DynamicToolImageSource, Int)
+        case file(DynamicToolImageSource, Int?)
+    }
+
+    private struct Decoded {
+        let key: ImageKey
+        let image: CGImage?
+        let pixels: Int
     }
 
     struct FileInput {
         let source: DynamicToolImageSource
         let pixels: Int
-        let load: () async throws -> CGImage
+        let load: (Int) async throws -> CGImage
     }
 
     let id: String
@@ -27,49 +33,92 @@ struct DynamicToolImage: View {
     var file: FileInput?
     var hoverLabel: String?
     var viewport: CGSize?
+    var fitsViewport = false
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicToolRenderProbe) private var renderProbe
     @Environment(\.dynamicToolStackScope) private var stackScope
     @State private var hovering = false
     @FocusState private var focus: Focus?
     @AccessibilityFocusState private var accessibilityFocus: Focus?
-    @State private var result: (key: ImageKey, image: CGImage?)?
+    @State private var result: Decoded?
 
     var body: some View {
-        let key = file.map { ImageKey.file($0.source, $0.pixels) } ?? .inline(bytes)
+        let key = file.map { ImageKey.file($0.source, fitsViewport ? nil : $0.pixels) } ?? .inline(bytes)
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             if let label { Text(label).font(Theme.Typography.sectionHeader) }
-            Group {
-                if let result, result.key == key {
-                    if let decoded = result.image {
-                        decoratedImage(dragSource(imageControl(bitmap(decoded)), image: decoded))
-                    } else {
-                        imageError
-                    }
-                } else if viewport != nil {
-                    Color.clear.accessibilityHidden(true)
+            if fitsViewport {
+                GeometryReader { geometry in
+                    adaptiveImage(key, viewport: geometry.size)
                 }
-            }
-            .frame(width: viewport?.width, height: viewport?.height)
-        }
-        .task(id: key) {
-            guard result?.key != key, bytes != nil || file != nil else { return }
-            if result != nil { result = nil }
-            renderProbe?.record(id, .decode)
-            let image: CGImage?
-            if let file {
-                image = try? await file.load()
-            } else if let bytes {
-                image = await Task.detached { Self.decode(bytes) }.value
             } else {
-                return
+                imageArea(key, viewport: viewport)
+                    .task(id: key) { await loadInitial(key, pixels: file?.pixels ?? 0) }
             }
-            guard !Task.isCancelled else { return }
-            result = (key, image)
         }
     }
 
+    private func adaptiveImage(_ key: ImageKey, viewport: CGSize) -> some View {
+        let initial = DynamicToolImageFileLoader.viewportPixelBudget(
+            edge: min(viewport.width, viewport.height), scale: displayScale)
+        let upgrade = upgradeBudget(key, viewport: viewport)
+        return imageArea(key, viewport: viewport)
+            .task(id: key) { await loadInitial(key, pixels: initial) }
+            .task(id: upgrade) {
+                guard let file, let upgrade else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(180))
+                    renderProbe?.record(id, .decode)
+                    let image = try await file.load(upgrade)
+                    guard !Task.isCancelled else { return }
+                    result = Decoded(key: key, image: image, pixels: upgrade)
+                } catch {
+                    guard !Task.isCancelled, let result, result.key == key else { return }
+                    self.result = Decoded(key: key, image: result.image, pixels: upgrade)
+                }
+            }
+    }
+
+    private func upgradeBudget(_ key: ImageKey, viewport: CGSize) -> Int? {
+        guard file != nil, let result, result.key == key, let image = result.image,
+            max(image.width, image.height) + 1 >= result.pixels else { return nil }
+        let size = fittedSize(image, in: viewport)
+        let pixels = DynamicToolImageFileLoader.viewportPixelBudget(edge: max(size.width, size.height), scale: displayScale)
+        return pixels > result.pixels ? pixels : nil
+    }
+
+    private func imageArea(_ key: ImageKey, viewport: CGSize?) -> some View {
+        Group {
+            if let result, result.key == key {
+                if let decoded = result.image {
+                    decoratedImage(dragSource(imageControl(bitmap(decoded, viewport: viewport)), image: decoded))
+                } else {
+                    imageError(viewport: viewport)
+                }
+            } else if viewport != nil {
+                Color.clear.accessibilityHidden(true)
+            }
+        }
+        .frame(width: viewport?.width, height: viewport?.height)
+    }
+
+    private func loadInitial(_ key: ImageKey, pixels: Int) async {
+        guard result?.key != key, bytes != nil || file != nil else { return }
+        if result != nil { result = nil }
+        renderProbe?.record(id, .decode)
+        let image: CGImage?
+        if let file {
+            image = try? await file.load(pixels)
+        } else if let bytes {
+            image = await Task.detached { Self.decode(bytes) }.value
+        } else {
+            return
+        }
+        guard !Task.isCancelled else { return }
+        result = Decoded(key: key, image: image, pixels: pixels)
+    }
+
     @ViewBuilder
-    private var imageError: some View {
+    private func imageError(viewport: CGSize?) -> some View {
         let message = file == nil ? "Unsupported or invalid image" : "Unsupported or unavailable image"
         let text = Text(message).foregroundStyle(.secondary)
         if let viewport {
@@ -88,7 +137,7 @@ struct DynamicToolImage: View {
     }
 
     @ViewBuilder
-    private func bitmap(_ image: CGImage) -> some View {
+    private func bitmap(_ image: CGImage, viewport: CGSize?) -> some View {
         if let viewport {
             let size = fittedSize(image, in: viewport)
             raster(image).frame(width: size.width, height: size.height)

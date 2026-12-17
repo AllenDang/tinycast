@@ -113,14 +113,18 @@
 
 ### 原生模态子窗口
 
-`presentation.dialog` 可声明一个附属于工具窗口的原生 sheet。父窗口保留且可见，两个界面共用同一后端及组件图。
-字段顺序为 `id, title, width, height, roots, footer?, apply?`；`roots` 和可选 `footer` 引用不属于父窗口的顶层组件。
-关闭或按 Escape 发出 `dismissDialog`，`source` 为对话框 ID，带当前 `revision`，不带 `values`。
-子窗口的遮罩在 `apply` 指定的普通按钮激活时才导出；丢弃草稿时不导出。详情见[创作手册](../Resources/DynamicToolAuthoring/README.md#present-a-modal-dialog)。
+`presentation.dialog` 打开原工具窗口拥有的原生子窗，使用系统标题栏和关闭按钮。父窗继续接收事务，但不能操作；两个窗口共用同一会话及组件图。
+字段顺序为 `id, title, width, height, roots, footer?, apply?, resizable?, fillRoot?`；`roots` 和可选 `footer` 引用不属于父窗口的顶层组件。
+系统关闭按钮、Esc 或 ⌘W 发出 `dismissDialog`，`source` 为对话框 ID，带当前双版本，不带 `values`。关闭父窗同时结束对话框和会话。
+子窗口的遮罩在 `apply` 指定的普通按钮激活时才导出；丢弃草稿时不导出。详情见[创作手册](../Resources/DynamicToolAuthoring/README.md#files-masks-and-modal-dialogs)。
+
+`resizable:true` 启用系统边缘／角调整大小；`width`、`height` 仅决定打开时的内容尺寸，同 ID 的可调整窗口不会因事务重置尺寸。调整大小不发工具事件，默认仍为固定大小。
+`fillRoot` 必须是 `roots` 中的一个 ID，不能指向页脚或后代。它按根节点顺序占据其他根和固定页脚之外的剩余视区。
+作为 `fillRoot` 的 `image` 忽略 `imageHeight` 和布局尺寸限制，保留标签和内边距，等比居中、不裁剪。文件图像可按实际视口及屏幕缩放异步升级位图，长边仍不超过 2560 px，升级期间保留旧位图。内联与路径来源均可用。
 
 `image` 可用 `imageSource: {id, path}` 代替内联图像。源文件须在会话暂存目录内，
-或由会话内的选择器或拖放批准。原始字节不进入 JSONL。图像按 `layout.maxWidth` 和 `imageHeight` 的较大值两倍解码，
-最长边不超过 2560 像素。安全限制与字段顺序见[创作手册](../Resources/DynamicToolAuthoring/README.md#display-a-file-backed-image)。
+或由会话内的选择器或拖放批准。原始字节不进入 JSONL。非 `fillRoot` 的图像仍按 `layout.maxWidth` 和 `imageHeight` 的较大值两倍解码，
+最长边不超过 2560 像素。安全限制与字段顺序见[创作手册](../Resources/DynamicToolAuthoring/README.md#images-and-dragdrop)。
 
 遮罩编辑器支持重做、以源图像像素为单位的画笔直径、缩放及平移。快捷键只作用于聚焦的
 画布，输出仍为二值 Alpha 遮罩。按键和手势见[创作手册](../Resources/DynamicToolAuthoring/README.md#edit-an-image-mask)。

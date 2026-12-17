@@ -4,7 +4,6 @@ import SwiftUI
 struct DynamicToolView: View {
     let session: DynamicToolSession
     var dialogID: String?
-    var dismiss: (() -> Void)?
     @State private var followsBottom = true
     @State private var isUserScrolling = false
 
@@ -34,17 +33,19 @@ struct DynamicToolView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let dialog, let dismiss {
-                DynamicToolDialogHeader(title: dialog.title, dismiss: dismiss)
-                Divider()
+            if let fillRoot = dialog?.fillRoot {
+                remainingViewport(fillRoot: fillRoot)
+            } else {
+                scrollContent
             }
-            scrollContent
             if let footer {
                 Divider()
                 DynamicToolElement(id: footer, session: session)
                     .padding(Theme.Spacing.xxl)
             }
         }
+        .allowsHitTesting(dialogID != nil || session.presentedDialog == nil)
+        .accessibilityHidden(dialogID == nil && session.presentedDialog != nil)
         .environment(\.openURL, OpenURLAction { _ in .discarded })
         .background(VisualEffectView(material: .contentBackground, blending: .behindWindow).ignoresSafeArea())
         .background {
@@ -53,6 +54,28 @@ struct DynamicToolView: View {
                     .frame(width: 0, height: 0)
             }
         }
+    }
+
+    private func remainingViewport(fillRoot: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            if let notice = session.notice {
+                Text(notice).foregroundStyle(.secondary).textSelection(.enabled)
+                    .layoutPriority(1)
+            }
+            ForEach(roots, id: \.self) { id in
+                if id == fillRoot {
+                    Color.clear.overlay {
+                        DynamicToolElement(id: id, session: session, positionsInSlot: false, fillsViewport: true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .clipped()
+                } else {
+                    DynamicToolElement(id: id, session: session)
+                        .layoutPriority(1)
+                }
+            }
+        }
+        .padding(Theme.Spacing.xxl)
     }
 
     @ViewBuilder
@@ -130,6 +153,7 @@ private struct DynamicToolElement: View {
     var fillsSlot = false
     var positionsInSlot = true
     var inheritedAlignment: DynamicToolComponent.Layout.Horizontal?
+    var fillsViewport = false
     @Environment(\.controlSize) private var controlSize
     @Environment(\.dynamicToolStackScope) private var stackScope
     @Environment(\.dynamicToolRenderProbe) private var renderProbe
@@ -167,7 +191,7 @@ private struct DynamicToolElement: View {
 
     @ViewBuilder
     private func sizedElement(_ component: DynamicToolComponent) -> some View {
-        let layout = component.layout
+        let layout = elementLayout(component)
         let alignment = (layout?.alignment ?? inheritedAlignment ?? .leading).frame
         if usesContainerViewport(component) {
             let frame = DynamicToolLayoutFrame(layout: layout, alignment: alignment,
@@ -185,6 +209,16 @@ private struct DynamicToolElement: View {
         } else {
             element(component)
         }
+    }
+
+    private func elementLayout(_ component: DynamicToolComponent) -> DynamicToolComponent.Layout? {
+        guard fillsViewport, component.type == .image else { return component.layout }
+        var layout = component.layout
+        layout?.width = nil
+        layout?.minWidth = nil
+        layout?.maxWidth = nil
+        layout?.minHeight = nil
+        return layout
     }
 
     private func usesContainerViewport(_ component: DynamicToolComponent) -> Bool {
@@ -321,7 +355,7 @@ private struct DynamicToolElement: View {
             let height = component.imageHeight ?? Int(Theme.Size.dynamicToolImageHeight)
             let pixels = DynamicToolImageFileLoader.pixelBudget(maxWidth: component.layout?.maxWidth, imageHeight: height)
             let file = component.imageSource.map { source in
-                DynamicToolImage.FileInput(source: source, pixels: pixels) {
+                DynamicToolImage.FileInput(source: source, pixels: pixels) { pixels in
                     try await session.loadImage(source, componentID: id, pixels: pixels)
                 }
             }
@@ -333,7 +367,8 @@ private struct DynamicToolElement: View {
                 onAccessoryActivate: { accessoryID in
                     session.send(accessory: accessoryID, expected: component)
                 }, file: file, hoverLabel: component.hoverLabel,
-                viewport: component.layout?.exactImageViewport(imageHeight: component.imageHeight))
+                viewport: component.layout?.exactImageViewport(imageHeight: component.imageHeight),
+                fitsViewport: fillsViewport)
         case .filePicker:
             if let selection = component.selection {
                 DynamicToolFilePicker(id: id, label: component.label ?? "File", selection: selection, session: session,

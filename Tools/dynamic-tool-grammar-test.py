@@ -40,6 +40,16 @@ def main():
         check("backend-line", dict(type="view", version=2, revision=1, components=[dict(id="a", type="spacer")]), False)
         check("backend-line", dict(type="update", revision=1, target="a", op="replace", text="old"), False)
         check("backend-line", dict(type="batch", revision=1, updates=[]), False)
+        dialog = dict(id="preview-dialog", title="Image Preview", width=880, height=640,
+                      roots=["preview"], footer="details")
+        nodes = [dict(id="preview", type="image", imageSource=dict(id="source", path="/staged/image.png")),
+                 dict(id="details", type="label", label="Details")]
+        check("backend-line", dict(type="snapshot", version=3, presentation=dict(dialog=dialog), components=nodes))
+        for opts, expected in ((dict(resizable=True, fillRoot="preview"), True), (dict(fillRoot="preview"), True),
+                               (dict(resizable=False), True), (dict(resizable="true"), False),
+                               (dict(fillRoot=""), False), (dict(fillRoot="preview", resizable=True), False)):
+            check("backend-line", dict(type="transaction", id="update", baseRevision=1,
+                                       presentation=dict(dialog=dict(dialog, **opts))), expected)
         check("host-event", dict(type="hello", version=3, imageMaskSourceDirectory="/tmp/source"))
         check("host-event", dict(type="hello", version=3, capabilities=[]), False)
         check("host-event", dict(type="drop", revision=8, structureRevision=2, source="refs", dragSource="result", values={}))

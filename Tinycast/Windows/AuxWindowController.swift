@@ -47,11 +47,11 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
         fitToVisibleScreen(window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.raise()
 
         DispatchQueue.main.async { [weak self, weak window] in
             guard let window, self?.windows[id] === window else { return }
-            window.makeKeyAndOrderFront(nil)
+            window.raise()
         }
         return isNew
     }
@@ -63,7 +63,7 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
         fitToVisibleScreen(window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window.raise()
         return true
     }
 
@@ -134,10 +134,41 @@ private extension NSScreen {
     }
 }
 
-private final class AuxWindow: NSWindow {
+final class AuxWindow: NSWindow {
+    weak var modalChild: NSWindow?
     var restorationID: String?
     var onClose: (() -> Void)?
     private var onPinChange: ((Bool) -> Void)?
+
+    override var canBecomeKey: Bool { modalChild == nil && super.canBecomeKey }
+
+    func raise() {
+        if let modalChild {
+            orderFront(nil)
+            (modalChild.attachedSheet ?? modalChild).makeKeyAndOrderFront(nil)
+        } else {
+            makeKeyAndOrderFront(nil)
+        }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        guard let modalChild else {
+            super.sendEvent(event)
+            return
+        }
+        guard event.type == .leftMouseDown else { return }
+        if hitsStandardCloseButton(event) {
+            super.sendEvent(event)
+        } else if modalChild.isVisible {
+            (modalChild.attachedSheet ?? modalChild).makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private func hitsStandardCloseButton(_ event: NSEvent) -> Bool {
+        guard let button = standardWindowButton(.closeButton), button.isEnabled,
+            button.window === self, !button.isHiddenOrHasHiddenAncestor else { return false }
+        return button.bounds.contains(button.convert(event.locationInWindow, from: nil))
+    }
 
     func installPinControl(isPinned: Bool, onChange: @escaping (Bool) -> Void) {
         onPinChange = onChange
@@ -156,6 +187,7 @@ private final class AuxWindow: NSWindow {
     }
 
     @objc private func togglePin(_ sender: NSButton) {
+        guard modalChild == nil else { return }
         let isPinned = sender.state == .on
         applyPin(isPinned, to: sender)
         onPinChange?(isPinned)
@@ -179,6 +211,7 @@ private final class AuxWindow: NSWindow {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard modalChild == nil else { return false }
         if event.type == .keyDown, !event.isARepeat, isKeyWindow,
             event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
             event.charactersIgnoringModifiers == "w" {
