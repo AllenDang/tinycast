@@ -16,8 +16,21 @@ ITEMS = [
 PAGE = 3
 
 
-def send(kind, **fields):
-    print(json.dumps(dict(type=kind, revision=1, **fields)), flush=True)
+revision = 1
+
+
+def send(message):
+    print(json.dumps(message), flush=True)
+
+
+def commit(*operations):
+    global revision
+    send(dict(type="transaction", id=f"gallery-{revision}", baseRevision=revision, operations=operations))
+    revision += 1
+
+
+def set_node(id, **fields):
+    return dict(op="set", id=id, fields=fields)
 
 
 def swatch(rgb):
@@ -41,48 +54,50 @@ def table(items):
 
 def show(item):
     _, name, group, _, rgb = item
-    send("batch", updates=[
-        dict(target="preview", op="replace", label=f"{name} preview", image=swatch(rgb)),
-        dict(target="details", op="replace", metadata=[
+    commit(
+        set_node("preview", label=f"{name} preview", image=swatch(rgb)),
+        set_node("details", metadata=[
             dict(id="name", label="Name", value=name),
             dict(id="group", label="Group", value=group),
             dict(id="hex", label="Hex", value="#%02X%02X%02X" % rgb),
         ]),
-    ])
+    )
 
 
 def main():
     hello = json.loads(sys.stdin.readline())
-    if hello.get("type") != "hello" or hello.get("version") != 2:
+    if hello.get("type") != "hello" or hello.get("version") != 3:
         return
     matching, visible = ITEMS, PAGE
-    send("view", version=2, components=[
+    send(dict(type="snapshot", version=3, components=[
         dict(id="query", type="search", label="Filter swatches"),
         dict(id="gallery", type="grid", label="Swatches", gridColumns=3, hasMore=True, rows=grid(ITEMS[:PAGE])),
         dict(id="preview-row", type="row", children=["preview", "details"]),
         dict(id="preview", type="image", label="Ocean preview", image=swatch(ITEMS[0][-1])),
         dict(id="details", type="metadata", label="Details", metadata=[dict(id="name", label="Name", value="Ocean")]),
         dict(id="all", type="table", label="Reference", tableHeaders=["Name", "Group", "Hex"], rows=table(ITEMS)),
-    ])
+    ]))
     for line in sys.stdin:
         event = json.loads(line)
-        if event.get("revision") != 1:
+        if event["type"] in ("close", "rejected"):
+            break
+        if event.get("revision") != revision:
             continue
         if event["type"] == "change" and event["source"] == "query":
             query = event["values"]["query"].casefold()
             matching = [item for item in ITEMS if query in item[1].casefold() or query in item[2].casefold()]
             visible = PAGE
-            send("batch", updates=[
-                dict(target="gallery", op="replace", rows=grid(matching[:visible]), hasMore=len(matching) > visible),
-                dict(target="all", op="replace", rows=table(matching)),
-            ])
+            commit(
+                set_node("gallery", rows=grid(matching[:visible]), hasMore=len(matching) > visible),
+                set_node("all", rows=table(matching)),
+            )
         elif event["type"] == "loadMore" and event["source"] == "gallery" and visible < len(matching):
             page = matching[visible:visible + PAGE]
             visible += len(page)
-            send("batch", updates=[
-                dict(target="gallery", op="append", rows=grid(page)),
-                dict(target="gallery", op="replace", hasMore=visible < len(matching)),
-            ])
+            commit(
+                dict(op="append", id="gallery", rows=grid(page)),
+                set_node("gallery", hasMore=visible < len(matching)),
+            )
         elif event["type"] == "select" and event["source"] in ("gallery", "all"):
             selected = next((item for item in matching if item[0] == event.get("row")), None)
             if selected:

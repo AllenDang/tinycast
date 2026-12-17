@@ -1,16 +1,25 @@
-# Tinycast Dynamic Tools v2: one canonical host-to-backend JSON line.
+# Tinycast Dynamic Tools v3: one canonical host-to-backend JSON line.
 # Real host events may use a different key order; decode them as JSON objects.
-root ::= ws (hello | activate | select | change | load-more | close) ws ("\r"? "\n")?
+root ::= ws (hello | committed | rejected | activate | select | change | load-more | drop | dismiss-dialog | close) ws ("\r"? "\n")?
 close ::= "{" ws kind "\"close\"" ws "}"
-hello ::= "{" ws kind "\"hello\"" comma "\"version\"" colon "2" (comma "\"argument\"" colon string)? ws "}"
+hello ::= "{" ws kind "\"hello\"" comma "\"version\"" colon "3" (comma "\"argument\"" colon string)? (comma "\"imageMaskSourceDirectory\"" colon string)? ws "}"
+committed ::= "{" ws kind "\"committed\"" versions (comma transaction-field)? ws "}"
+rejected ::= "{" ws kind "\"rejected\"" versions comma transaction-field comma "\"reason\"" colon string ws "}"
+transaction-field ::= "\"transaction\"" colon id
+versions ::= comma "\"revision\"" colon ("0" | revision) comma "\"structureRevision\"" colon ("0" | revision)
 activate ::= "{" ws kind "\"activate\"" event-target event-values ws "}"
 select ::= "{" ws kind "\"select\"" event-target comma "\"row\"" colon id event-values ws "}"
 change ::= "{" ws kind "\"change\"" event-target event-values ws "}"
 load-more ::= "{" ws kind "\"loadMore\"" event-target event-values ws "}"
+drop ::= "{" ws kind "\"drop\"" event-target (paths-field | drag-source-field) event-values ws "}"
+dismiss-dialog ::= "{" ws kind "\"dismissDialog\"" event-target ws "}"
+paths-field ::= comma "\"paths\"" colon "[" ws string (comma string){0,7} ws "]"
+drag-source-field ::= comma "\"dragSource\"" colon id
 kind ::= "\"type\"" colon
-event-target ::= comma "\"revision\"" colon revision comma "\"source\"" colon id
-event-values ::= comma "\"values\"" colon "{" ws (input (comma input){0,47})? ws "}"
-input ::= id colon (string | bool | integer)
+event-target ::= versions comma "\"source\"" colon id
+event-values ::= comma "\"values\"" colon "{" ws (input (comma input){0,95})? ws "}"
+input ::= id colon (string | bool | integer | path-array)
+path-array ::= "[" ws (string (comma string){0,7})? ws "]"
 ws ::= [ \t]*
 colon ::= ws ":" ws
 comma ::= ws "," ws

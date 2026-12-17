@@ -3,7 +3,7 @@ import json
 import sys
 
 if sys.stdin.readline():
-    print(json.dumps({"type": "view", "version": 2, "revision": 1, "components": [
+    print(json.dumps({"type": "snapshot", "version": 3, "components": [
         {"id": "left", "type": "button", "label": "Same width", "layout": {"alignment": "leading"}},
         {"id": "center", "type": "button", "label": "Same width", "layout": {"alignment": "center"}},
         {"id": "right", "type": "button", "label": "Same width", "layout": {"alignment": "trailing"}},

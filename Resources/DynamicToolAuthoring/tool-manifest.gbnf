@@ -1,5 +1,5 @@
-# Tinycast Dynamic Tools v2: canonical tool.json. See README.md.
-root ::= ws "{" ws "\"version\"" colon "2" comma "\"id\"" colon id comma "\"name\"" colon string comma "\"keyword\"" colon id comma "\"entry\"" colon entry ws "}" ws
+# Tinycast Dynamic Tools v3: canonical tool.json. See README.md.
+root ::= ws "{" ws "\"version\"" colon "3" comma "\"id\"" colon id comma "\"name\"" colon string comma "\"keyword\"" colon id comma "\"entry\"" colon entry ws "}" ws
 ws ::= [ \t\r\n]*
 colon ::= ws ":" ws
 comma ::= ws "," ws

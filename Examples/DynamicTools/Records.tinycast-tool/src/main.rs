@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let hello: Value = serde_json::from_str(&line?)?;
-    if hello["type"] != "hello" || hello["version"] != 2 {
+    if hello["type"] != "hello" || hello["version"] != 3 {
         return Ok(());
     }
     let records = [
@@ -25,17 +25,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .map(|(id, title, subtitle)| json!({"id":id, "title":title, "subtitle":subtitle}))
         .collect();
-    send(json!({"type":"view","version":2,"revision":1,"components":[
+    send(json!({"type":"snapshot","version":3,"components":[
         {"id":"records","type":"list","label":"Records","rows":rows},
         {"id":"detail","type":"markdown","label":"Details"}
     ]}))?;
+    let mut revision = 1;
     for line in lines {
         let event: Value = serde_json::from_str(&line?)?;
-        if event["type"] == "select" && event["revision"] == 1 && event["source"] == "records" {
+        if event["type"] == "close" || event["type"] == "rejected" { break; }
+        if event["type"] == "select" && event["revision"] == revision && event["source"] == "records" {
             if let Some((_, title, detail)) = records.iter().find(|(id, _, _)| event["row"] == *id)
             {
-                send(json!({"type":"update","revision":1,"target":"detail","op":"replace",
-                    "text":format!("**{title}**\n\nCategory: {detail}")}))?;
+                send(json!({"type":"transaction","id":format!("records-{revision}"),"baseRevision":revision,
+                    "operations":[{"op":"set","id":"detail",
+                    "fields":{"text":format!("**{title}**\n\nCategory: {detail}")}}]}))?;
+                revision += 1;
             }
         }
     }

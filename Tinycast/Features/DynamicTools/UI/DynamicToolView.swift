@@ -3,6 +3,8 @@ import SwiftUI
 
 struct DynamicToolView: View {
     let session: DynamicToolSession
+    var dialogID: String?
+    var dismiss: (() -> Void)?
     @State private var followsBottom = true
     @State private var isUserScrolling = false
 
@@ -20,10 +22,24 @@ struct DynamicToolView: View {
         }
     }
 
+    private var dialog: DynamicToolDialog? {
+        guard let dialogID, session.presentedDialog?.id == dialogID else { return nil }
+        return session.presentedDialog
+    }
+
+    private var roots: [String] { dialogID == nil ? session.render.roots : dialog?.roots ?? [] }
+    private var footer: String? { dialogID == nil ? session.render.footer : dialog?.footer }
+    private var centersBody: Bool { dialogID == nil && session.render.bodyAlignment == .center }
+    private var streamsToBottom: Bool { dialogID == nil && session.render.followsBottom }
+
     var body: some View {
         VStack(spacing: 0) {
+            if let dialog, let dismiss {
+                DynamicToolDialogHeader(title: dialog.title, dismiss: dismiss)
+                Divider()
+            }
             scrollContent
-            if let footer = session.state.footer {
+            if let footer {
                 Divider()
                 DynamicToolElement(id: footer, session: session)
                     .padding(Theme.Spacing.xxl)
@@ -31,17 +47,33 @@ struct DynamicToolView: View {
         }
         .environment(\.openURL, OpenURLAction { _ in .discarded })
         .background(VisualEffectView(material: .contentBackground, blending: .behindWindow).ignoresSafeArea())
+        .background {
+            if dialogID == nil {
+                DynamicToolDialogAttachment(session: session, dialog: session.presentedDialog)
+                    .frame(width: 0, height: 0)
+            }
+        }
     }
 
+    @ViewBuilder
     private var scrollContent: some View {
+        if centersBody {
+            GeometryReader { geometry in scrollContent(viewport: geometry.size) }
+        } else {
+            scrollContent(viewport: nil)
+        }
+    }
+
+    private func scrollContent(viewport: CGSize?) -> some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    content
-                    Color.clear.frame(height: 1).id(ScrollTarget.bottom).accessibilityHidden(true)
+            ScrollView(viewport == nil ? .vertical : [.vertical, .horizontal]) {
+                if let viewport {
+                    DynamicToolCenteredViewport(viewport: viewport) { scrollableBody }
+                } else {
+                    scrollableBody
                 }
             }
-            .onChange(of: session.state.followsBottom, initial: true) { _, enabled in
+            .onChange(of: streamsToBottom, initial: true) { _, enabled in
                 followsBottom = true
                 if enabled { followContent(proxy) }
             }
@@ -49,7 +81,7 @@ struct DynamicToolView: View {
                 isUserScrolling = phase == .interacting || phase == .decelerating
             }
             .onScrollGeometryChange(for: ScrollMetrics.self, of: ScrollMetrics.init) { previous, current in
-                guard session.state.followsBottom else { return }
+                guard streamsToBottom else { return }
                 let resized = current.height != previous.height || current.viewport != previous.viewport
                 if resized, followsBottom, !isUserScrolling {
                     followContent(proxy)
@@ -60,24 +92,33 @@ struct DynamicToolView: View {
         }
     }
 
+    private var scrollableBody: some View {
+        VStack(spacing: 0) {
+            content
+            if streamsToBottom {
+                Color.clear.frame(height: 1).id(ScrollTarget.bottom).accessibilityHidden(true)
+            }
+        }
+    }
+
     private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+        VStack(alignment: centersBody ? .center : .leading, spacing: Theme.Spacing.lg) {
             if let notice = session.notice {
                 Text(notice).foregroundStyle(.secondary).textSelection(.enabled)
-            } else if session.state.components.isEmpty {
+            } else if !session.render.initialized {
                 ProgressView("Waiting for the tool…")
             }
-            ForEach(session.state.roots, id: \.self) { id in
+            ForEach(roots, id: \.self) { id in
                 DynamicToolElement(id: id, session: session)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: centersBody ? nil : .infinity, alignment: centersBody ? .center : .leading)
         .padding(Theme.Spacing.xxl)
     }
 
     private func followContent(_ proxy: ScrollViewProxy) {
         Task { @MainActor in
-            guard session.state.followsBottom, followsBottom, !isUserScrolling else { return }
+            guard session.render.followsBottom, followsBottom, !isUserScrolling else { return }
             proxy.scrollTo(ScrollTarget.bottom, anchor: .bottom)
         }
     }
@@ -90,33 +131,71 @@ private struct DynamicToolElement: View {
     var positionsInSlot = true
     var inheritedAlignment: DynamicToolComponent.Layout.Horizontal?
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.dynamicToolStackScope) private var stackScope
+    @Environment(\.dynamicToolRenderProbe) private var renderProbe
 
     var body: some View {
-        if let component = session.state.component(id: id) {
+        if let component = observedComponent {
             let align = component.layout?.alignment ?? inheritedAlignment
-            let contents = sizedElement(component)
-            if positionsInSlot && (fillsSlot || align != nil || component.layout?.width == .fill) {
-                contents.frame(maxWidth: .infinity, alignment: (align ?? .leading).frame)
-            } else {
-                contents
+            let contents = measuredElement(component)
+            Group {
+                if positionsInSlot && (fillsSlot || align != nil || component.layout?.width == .fill) {
+                    contents.frame(maxWidth: .infinity, alignment: (align ?? .leading).frame)
+                } else {
+                    contents
+                }
             }
+            .id(component.type)
+            .modifier(DynamicToolStackAXTarget(id: id, active: component.childIDs.isEmpty && component.type != .image))
+            .allowsHitTesting(stackScope == nil || component.isInteractive || component.dropTarget != nil || !component.childIDs.isEmpty)
+        }
+    }
+
+    private var observedComponent: DynamicToolComponent? {
+        renderProbe?.record(id, .body)
+        return session.render.node(id)?.component
+    }
+
+    @ViewBuilder
+    private func measuredElement(_ component: DynamicToolComponent) -> some View {
+        if let renderProbe {
+            DynamicToolLayoutProbe(id: id, probe: renderProbe) { sizedElement(component) }
+        } else {
+            sizedElement(component)
         }
     }
 
     @ViewBuilder
     private func sizedElement(_ component: DynamicToolComponent) -> some View {
-        if let layout = component.layout {
-            let alignment = (layout.alignment ?? inheritedAlignment ?? .leading).frame
+        let layout = component.layout
+        let alignment = (layout?.alignment ?? inheritedAlignment ?? .leading).frame
+        if usesContainerViewport(component) {
+            let frame = DynamicToolLayoutFrame(layout: layout, alignment: alignment,
+                label: component.label, defaultCard: component.type == .section && layout?.surface == nil) {
+                styledElement(component)
+            }
+            withDropTarget(component, content: frame)
+        } else if actionLayout(component) != nil {
             styledElement(component)
-                .fixedSize(horizontal: layout.width == .fit && layout.maxWidth == nil, vertical: false)
-                .padding(.horizontal, (layout.paddingHorizontal ?? layout.padding)?.points ?? 0)
-                .padding(.vertical, (layout.paddingVertical ?? layout.padding)?.points ?? 0)
-                .frame(minWidth: layout.minWidth.map { CGFloat($0) },
-                    maxWidth: layout.maxWidth.map { CGFloat($0) } ?? (layout.width == .fill ? .infinity : nil),
-                    minHeight: layout.minHeight.map { CGFloat($0) }, alignment: alignment)
+        } else if let layout {
+            DynamicToolLayoutFrame(layout: layout, alignment: alignment,
+                clipsSurface: component.type == .stack && layout.surface != nil && layout.surface != .flat) {
+                styledElement(component)
+            }
         } else {
             element(component)
         }
+    }
+
+    private func usesContainerViewport(_ component: DynamicToolComponent) -> Bool {
+        component.type == .flow || (component.type == .section
+            && (component.layout?.height != nil || component.layout?.surface != nil))
+    }
+
+    private func actionLayout(_ component: DynamicToolComponent) -> DynamicToolComponent.Layout? {
+        guard component.type == .button || (component.type == .filePicker && component.filePickerStyle == .compact),
+            let layout = component.layout, layout.sizesActionSurface else { return nil }
+        return layout
     }
 
     @ViewBuilder
@@ -133,22 +212,12 @@ private struct DynamicToolElement: View {
         let enabled = session.isConnected && component.disabled != true
         switch component.type {
         case .text, .multiline:
-            let label = component.label ?? "Input"
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                if component.showLabel != false {
-                    Text(label).font(Theme.Typography.sectionHeader)
-                }
-                TextField(label, text: textInput,
-                    axis: component.type == .multiline ? .vertical : .horizontal)
-                    .lineLimit(component.type == .multiline ? 3...8 : 1...1)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("tool-input-" + component.id)
-            }
-            .disabled(!enabled)
+            textField(component).disabled(!enabled)
         case .button:
-            Button { session.send(component: component.id) } label: { Text(component.label ?? "Continue") }
-                .accessibilityIdentifier("tool-action-" + component.id)
-                .disabled(!enabled)
+            DynamicToolActionButton(title: component.label ?? "Continue", layout: actionLayout(component),
+                prominent: component.buttonStyle == .prominent) { session.send(component: id) }
+                .accessibilityIdentifier("tool-action-" + id)
+                .disabled(!enabled || !session.canActivateButton(id: id))
         case .search:
             HStack(spacing: Theme.Spacing.sm) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -186,7 +255,11 @@ private struct DynamicToolElement: View {
         case .label:
             VStack(alignment: component.layout?.textAlignment?.frame.horizontal ?? .leading,
                 spacing: Theme.Spacing.xs) {
-                Text(component.label ?? "").font(Theme.Typography.sectionHeader)
+                if let badge = component.badge {
+                    DynamicToolBadge(title: component.label ?? "", badge: badge)
+                } else {
+                    Text(component.label ?? "").font(Theme.Typography.sectionHeader)
+                }
                 if let text = component.text {
                     Text(text).foregroundStyle(.secondary).textSelection(.enabled)
                 }
@@ -202,41 +275,40 @@ private struct DynamicToolElement: View {
                 .disabled(!enabled)
         case .picker:
             let options = component.options ?? []
-            Picker(component.label ?? "", selection: binding(
-                fallback: options.first?.id ?? "", read: { $0.text }, make: DynamicToolValue.text
-            )) {
-                ForEach(options) { option in Text(option.label).tag(option.id) }
-            }
-            .pickerStyle(.radioGroup)
+            DynamicToolChoiceField(title: component.label ?? "", options: options, selection: binding(
+                fallback: options.first?.id ?? "", read: { $0.text }, make: DynamicToolValue.text),
+                menu: component.pickerStyle == .menu, labelAbove: component.labelPlacement == .above)
             .accessibilityIdentifier("tool-input-" + id)
             .disabled(!enabled)
         case .stepper:
             if let bounds = component.numberRange {
-                Stepper(value: binding(fallback: bounds.lowerBound, read: { $0.number }, make: DynamicToolValue.number),
-                    in: bounds) {
-                    LabeledContent(component.label ?? "", value: (session.state.inputs[id]?.number ?? bounds.lowerBound).formatted())
-                }
+                DynamicToolStepperField(title: component.label ?? "", bounds: bounds,
+                    value: binding(fallback: bounds.lowerBound, read: { $0.number }, make: DynamicToolValue.number),
+                    labelAbove: component.labelPlacement == .above)
                 .accessibilityIdentifier("tool-input-" + id)
                 .disabled(!enabled)
             }
         case .section:
-            let alignment = (component.layout?.alignment ?? .leading).frame
-            VStack(alignment: alignment.horizontal, spacing: component.layout?.spacing?.points ?? Theme.Spacing.md) {
-                if let label = component.label { Text(label).font(Theme.Typography.sectionHeader) }
-                ForEach(component.children ?? [], id: \.self) { child in
-                    let fills = component.layout?.width != .fit
-                    DynamicToolElement(id: child, session: session, fillsSlot: fills, positionsInSlot: fills,
-                        inheritedAlignment: component.layout?.alignment)
-                }
-            }
-            .frame(maxWidth: component.layout?.width == .fit ? nil : .infinity, alignment: alignment)
-            .padding(Theme.Spacing.lg)
-            .background(Theme.Colors.cardFill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+            section(component)
         case .row:
             row(component)
+        case .flow:
+            flow(component)
+        case .stack:
+            if let width = component.width, let height = component.height, let layers = component.layers {
+                let nodes = session.render.subtree(id)
+                let accessibilityIDs = Set(nodes.map(\.id) + nodes.compactMap { $0.accessoryAction?.id })
+                DynamicToolStack(id: id, size: CGSize(width: width, height: height), layers: layers,
+                    accessibilityIDs: accessibilityIDs, isInteractive: { child in
+                        session.render.subtree(child).contains { $0.isInteractive || $0.dropTarget != nil }
+                    }, content: { child in
+                        DynamicToolElement(id: child, session: session, positionsInSlot: false)
+                    })
+            }
         case .list, .grid, .table:
-            DynamicToolCollection(component: component, enabled: enabled,
-                select: { session.send(component: id, row: $0) }, loadMore: { session.loadMore(component: id) })
+            DynamicToolCollection(component: component, enabled: enabled && session.canSendActions,
+                select: { session.send(component: id, row: $0) },
+                loadMore: { session.loadMore(component: id) })
         case .metadata:
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 if let label = component.label { Text(label).font(Theme.Typography.sectionHeader) }
@@ -245,7 +317,99 @@ private struct DynamicToolElement: View {
                 }
             }
         case .image:
-            DynamicToolImage(id: id, bytes: component.image, label: component.label)
+            let action: (() -> Void)? = component.isActivatable ? { session.send(component: id) } : nil
+            let height = component.imageHeight ?? Int(Theme.Size.dynamicToolImageHeight)
+            let pixels = DynamicToolImageFileLoader.pixelBudget(maxWidth: component.layout?.maxWidth, imageHeight: height)
+            let file = component.imageSource.map { source in
+                DynamicToolImage.FileInput(source: source, pixels: pixels) {
+                    try await session.loadImage(source, componentID: id, pixels: pixels)
+                }
+            }
+            DynamicToolImage(id: id, bytes: component.image, label: component.label,
+                maximumHeight: CGFloat(height),
+                onActivate: action, activationEnabled: enabled && session.canSendActions,
+                drag: component.draggable == true && enabled ? { session.componentDrag(expected: component) } : nil,
+                accessoryAction: component.accessoryAction,
+                onAccessoryActivate: { accessoryID in
+                    session.send(accessory: accessoryID, expected: component)
+                }, file: file, hoverLabel: component.hoverLabel,
+                viewport: component.layout?.exactImageViewport(imageHeight: component.imageHeight))
+        case .filePicker:
+            if let selection = component.selection {
+                DynamicToolFilePicker(id: id, label: component.label ?? "File", selection: selection, session: session,
+                    compact: component.filePickerStyle == .compact, actionLayout: actionLayout(component))
+                    .id(selection)
+                    .disabled(!enabled)
+            }
+        case .imageMask:
+            if let editor = session.maskEditor(id: id) {
+                DynamicToolMaskCanvas(label: component.label ?? "Mask", editor: editor,
+                    height: component.canvasHeight.map { CGFloat($0) } ?? Theme.Size.dynamicToolImageHeight,
+                    enabled: enabled && session.canEditMask) { edit in session.editMask(edit, editor: editor) }
+                    .id(ObjectIdentifier(editor))
+            }
+        }
+    }
+
+    private func textField(_ component: DynamicToolComponent) -> some View {
+        let label = component.label ?? "Input"
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            if component.showLabel != false {
+                Text(label).font(Theme.Typography.sectionHeader)
+            }
+            Group {
+                if let height = component.editorHeight {
+                    DynamicToolTextEditor(label: label, text: textInput, height: CGFloat(height))
+                } else {
+                    TextField(label, text: textInput, axis: component.type == .multiline ? .vertical : .horizontal)
+                        .lineLimit(component.type == .multiline ? 3...8 : 1...1)
+                        .textFieldStyle(.roundedBorder)
+                }
+            }
+            .accessibilityIdentifier("tool-input-" + id)
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ component: DynamicToolComponent) -> some View {
+        let alignment = (component.layout?.alignment ?? .leading).frame
+        let spacing = component.layout?.spacing?.points ?? Theme.Spacing.md
+        let viewport = usesContainerViewport(component)
+        let column = VStack(alignment: alignment.horizontal, spacing: spacing) {
+            if !viewport, let label = component.label { Text(label).font(Theme.Typography.sectionHeader) }
+            ForEach(component.children ?? [], id: \.self) { child in
+                let fills = component.layout?.width != .fit
+                DynamicToolElement(id: child, session: session, fillsSlot: fills, positionsInSlot: fills,
+                    inheritedAlignment: component.layout?.alignment)
+            }
+        }
+        .frame(maxWidth: component.layout?.width == .fit ? nil : .infinity, alignment: alignment)
+        if viewport {
+            column
+        } else {
+            withDropTarget(component, content: column.padding(Theme.Spacing.lg).background {
+                RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Theme.Colors.cardFill).allowsHitTesting(false)
+            })
+        }
+    }
+
+    private func flow(_ component: DynamicToolComponent) -> some View {
+        DynamicToolFlowLayout(alignment: component.layout?.alignment ?? inheritedAlignment ?? .leading,
+            spacing: component.layout?.spacing?.points ?? Theme.Spacing.md) {
+            ForEach(component.children ?? [], id: \.self) { child in
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    DynamicToolElement(id: child, session: session, positionsInSlot: false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func withDropTarget(_ component: DynamicToolComponent, content: some View) -> some View {
+        if let target = component.dropTarget {
+            content.modifier(DynamicToolDropTarget(id: id, mode: target, session: session))
+        } else {
+            content
         }
     }
 
@@ -290,7 +454,7 @@ private struct DynamicToolElement: View {
     private func binding<Value>(
         fallback: Value, read: @escaping (DynamicToolValue) -> Value?, make: @escaping (Value) -> DynamicToolValue
     ) -> Binding<Value> {
-        Binding(get: { session.state.inputs[id].flatMap(read) ?? fallback }, set: { session.edit(make($0), id: id) })
+        Binding(get: { session.render.node(id)?.value.flatMap(read) ?? fallback }, set: { session.edit(make($0), id: id) })
     }
 }
 
@@ -347,20 +511,6 @@ private extension DynamicToolComponent.Layout.Distribution {
         case .equal, .leading, .spaceBetween: .leading
         case .center: .center
         case .trailing: .trailing
-        }
-    }
-}
-
-private extension DynamicToolComponent.Layout.Spacing {
-    var points: CGFloat {
-        switch self {
-        case .none: 0
-        case .xs: Theme.Spacing.xs
-        case .sm: Theme.Spacing.sm
-        case .md: Theme.Spacing.md
-        case .lg: Theme.Spacing.lg
-        case .xl: Theme.Spacing.xl
-        case .xxl: Theme.Spacing.xxl
         }
     }
 }

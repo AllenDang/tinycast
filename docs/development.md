@@ -88,11 +88,8 @@ From the repository root, compile its standalone model/transport harness with:
 ```sh
 swiftc -swift-version 6 Tinycast/Features/DynamicTools/Model/*.swift \
     Tinycast/Features/DynamicTools/Service/*.swift Tools/dynamic-tools-test.swift -o /tmp/dynamic-tools-test
-/tmp/dynamic-tools-test            # protocol, package validation, real Python worker
+/tmp/dynamic-tools-test            # v3 protocol and state; no backend
 ```
-
-Optionally pass a built `records` sample executable to test the Rust backend and `--node` to test the v2
-Node.js backend. Dynamic tool XCUITests use the repository examples, not the installed app’s Tools directory.
 
 Authoring resources live in [`Resources/DynamicToolAuthoring`](../Resources/DynamicToolAuthoring)
 and copy as a folder into the app. To validate the GBNF with llama.cpp's `test-gbnf-validator`:
@@ -103,6 +100,62 @@ python3 Tools/dynamic-tool-grammar-test.py /path/to/test-gbnf-validator
 
 The optional `--resources` argument also tests the built app's `Contents/Resources/DynamicToolAuthoring`.
 The validator is a development tool only; no inference engine or validator ships with Tinycast.
+
+### Try native Dynamic Tool inputs without installing
+
+```sh
+xcodegen generate
+xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
+    -destination 'platform=macOS' -derivedDataPath "$PWD/build/DynamicToolMaskDev" CODE_SIGN_IDENTITY=- build
+open "$PWD/build/DynamicToolMaskDev/Build/Products/Debug/Tinycast Dev.app"
+```
+
+The Debug bundle is `com.tinycast.app.dev`; this neither replaces `/Applications/Tinycast.app` nor
+shares its Tools directory. Use the Dev app’s **Settings → Dynamic Tools → Open Folder**, copy
+or symlink the `.tinycast-tool` directory there, then **Reload**. Open tools from Settings if the stable and Dev launcher
+shortcuts conflict. Read the authoring files under this build’s `Contents/Resources`,
+not `/Applications`.
+
+The standalone harness checks v3 transactions, mask geometry and alpha, and EXIF orientation
+without a backend. For a desktop smoke test, exercise single/multiple picks and
+Cancel, lasso a circle, subtract with the brush, Undo and Clear, and restore the same canvas after
+a view temporarily hides it. Submit the oriented source and exported mask together to check alignment.
+
+The offscreen AppKit layout check measures the actual SwiftUI thumbnail in a width-limited row:
+
+```sh
+swiftc -swift-version 6 Tinycast/Features/DynamicTools/UI/{DynamicToolImage,DynamicToolDrag,DynamicToolStack,DynamicToolComposition,DynamicToolRenderProbe}.swift \
+    Tinycast/Features/DynamicTools/Model/*.swift \
+    Tinycast/DesignSystem/{Theme,SymbolImage}.swift Tools/dynamic-tool-image-layout-test.swift -o /tmp/dynamic-tool-image-layout-test
+/tmp/dynamic-tool-image-layout-test
+```
+
+Use the same offscreen AppKit approach to check the sized editor, Flow wrapping, and viewport:
+
+```sh
+src=Tinycast/Features/DynamicTools
+swiftc -swift-version 6 "$src"/Model/*.swift \
+    "$src"/UI/{DynamicToolTextEditor,DynamicToolFlowLayout,DynamicToolLayoutFrame}.swift \
+    Tinycast/DesignSystem/Theme.swift Tools/dynamic-tool-composer-layout-test.swift \
+    -o /tmp/tinycast-composer-layout-test
+/tmp/tinycast-composer-layout-test /tmp/tinycast-flow-preview.png
+```
+
+The v3 static transaction probe hosts the actual `DynamicToolView` without a backend. Build Debug
+first and set `products` to its `Build/Products/Debug` directory:
+
+```sh
+src=Tinycast/Features/DynamicTools
+swiftc -swift-version 6 -I "$products" "$products"/{MarkdownUI,NetworkImage,cmark-gfm,cmark-gfm-extensions}.o \
+    "$src"/Model/*.swift "$src"/Service/*.swift \
+    $(find "$src/UI" -name '*.swift' ! -name DynamicToolCoordinator.swift) \
+    Tinycast/DesignSystem/{Theme,SymbolImage,VisualEffectView}.swift Tinycast/Platform/NotificationToken.swift \
+    Tools/dynamic-tool-transaction-layout-test.swift -o /tmp/tinycast-v3-layout-test
+/tmp/tinycast-v3-layout-test /tmp/tinycast-v3-preview.png
+```
+
+The counters distinguish SwiftUI body evaluation, layout measurement/placement, and explicit image
+decode. A shared parent can remeasure a sibling without reevaluating its body or decoding its image.
 
 Standalone harnesses:
 

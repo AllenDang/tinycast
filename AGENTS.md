@@ -50,6 +50,15 @@ Retire `Manager`, public `Registry` and `ViewModel`. `Launcher` is reserved for 
 wrappers (`AppLauncher`). Domain terms `Mover` and `Tap` remain when they name the platform mechanism
 directly.
 
+### Dynamic Tools are a general-purpose framework
+
+Do not customize host UI components, behavior, or protocol for a particular tool. New capabilities
+must be reusable across unrelated tools and use a declarative, tool-agnostic contract. Never branch
+on a tool ID, name, provider, or known workflow, and do not add component types or defaults that
+encode a specific tool's page. The host owns native presentation and input mechanics; each tool
+owns its layout, actions, domain assumptions, and business logic. Decline or generalize requests
+that cannot meet this boundary.
+
 ## Architecture
 
 Full detail: [`docs/architecture.md`](docs/architecture.md).

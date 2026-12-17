@@ -35,6 +35,12 @@ enum Theme {
         static let panelHeight: CGFloat = 475
         static let dynamicToolWindow = CGSize(width: 660, height: 500)
         static let dynamicToolImageHeight: CGFloat = 320
+        static let dynamicToolDragPreviewEdge: CGFloat = 160
+        static let dynamicToolBrushSliderWidth: CGFloat = 100
+        static let dynamicToolMaskButton: CGFloat = 32
+        static let dynamicToolMaskZoomReadout: CGFloat = 52
+        static let dynamicToolEditorTextInset: CGFloat = 5
+        static let dynamicToolAccessorySymbol: CGFloat = 12
         static let paletteTopMarginFraction: CGFloat = 0.18
         static let headerHeight: CGFloat = 44
         static let headerIconSlot: CGFloat = 22
@@ -117,10 +123,16 @@ enum Theme {
     enum Colors {
         /// Black opacity of the panel's surface tint over the behind-window material.
         static let panelDimming: CGFloat = 0.4
+        static let dynamicToolAccessoryDimming: CGFloat = 0.65
+        static let dynamicToolImageScrimDimming: CGFloat = 0.60
+        static let dynamicToolBadgeDimming: CGFloat = 0.76
+        static let dynamicToolBadgeTint: CGFloat = 0.24
         static let selection = Color.white.opacity(0.10)
         static let rowHover = Color.white.opacity(0.05)
         static let menuHover = Color.white.opacity(0.10)
         static let separator = Color.white.opacity(0.10)
+        static let maskSelection = Color(red: 0.23, green: 0.72, blue: 1)
+        static let maskSelectionOpacity: Double = 0.55
         /// Small control surfaces: kbd chips, glyph tiles.
         static let controlSurface = Color.white.opacity(0.10)
         /// Control borders: outlined kbd chips.

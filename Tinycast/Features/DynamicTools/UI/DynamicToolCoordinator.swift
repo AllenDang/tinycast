@@ -69,8 +69,7 @@ final class DynamicToolCoordinator {
         Task {
             do {
                 let scanner = scanner
-                let verified = try await Task.detached { try scanner.readPackage(tool.directory) }.value
-                guard verified == tool else { throw DynamicToolError.invalid("The tool changed. Reload and try again.") }
+                let verified = try await Task.detached { try scanner.verify(tool) }.value
                 if argument == nil, let session = sessions.first(where: { $0.tool.id == id && $0.isConnected }) {
                     show(session)
                     return

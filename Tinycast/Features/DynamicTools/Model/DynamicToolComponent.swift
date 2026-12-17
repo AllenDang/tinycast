@@ -1,6 +1,6 @@
 import Foundation
 
-struct DynamicToolRow: Decodable, Equatable, Identifiable, Sendable {
+struct DynamicToolRow: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let title: String
     var subtitle: String?
@@ -16,7 +16,7 @@ struct DynamicToolRow: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
-struct DynamicToolMetadata: Decodable, Equatable, Identifiable, Sendable {
+struct DynamicToolMetadata: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let label: String
     let value: String
@@ -26,28 +26,57 @@ struct DynamicToolMetadata: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
-struct DynamicToolOption: Decodable, Equatable, Identifiable, Sendable {
+struct DynamicToolOption: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let label: String
 
     var isValid: Bool { DynamicToolManifest.isIdentifier(id) && DynamicToolManifest.isLabel(label) }
 }
 
-struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
-    enum Kind: String, Decodable, Sendable {
+struct DynamicToolComponent: Codable, Equatable, Identifiable, Sendable {
+    enum Kind: String, Codable, Sendable {
         case text, multiline, button, markdown, list, progress
         case label, divider, toggle, picker, stepper, section, row
         case search, password, date, grid, table, metadata, image, spacer
+        case filePicker, imageMask
+        case flow, stack
     }
 
-    enum ProgressControlSize: String, Decodable, Sendable { case mini, small, regular, large, extraLarge }
+    enum ProgressControlSize: String, Codable, Sendable { case mini, small, regular, large, extraLarge }
+    enum PickerStyle: String, Codable, Sendable { case menu }
+    enum LabelPlacement: String, Codable, Sendable { case above }
+    enum ButtonStyle: String, Codable, Sendable { case prominent }
+    enum FilePickerStyle: String, Codable, Sendable { case compact }
+    enum DropTarget: String, Codable, Sendable { case images, imagesAndItems }
+    enum Badge: String, Codable, Sendable { case neutral, accent, success, destructive }
 
-    struct Layout: Decodable, Equatable, Sendable {
-        enum Horizontal: String, Decodable, Sendable { case leading, center, trailing }
-        enum Vertical: String, Decodable, Sendable { case top, center, bottom, firstTextBaseline, lastTextBaseline }
-        enum Distribution: String, Decodable, Sendable { case equal, leading, center, trailing, spaceBetween }
-        enum Width: String, Decodable, Sendable { case fit, fill }
-        enum Spacing: String, Decodable, Sendable { case none, xs, sm, md, lg, xl, xxl }
+    struct Layer: Codable, Equatable, Identifiable, Sendable {
+        enum Anchor: String, Codable, Sendable { case center, topLeading, bottomLeading, bottomTrailing, fill }
+        enum Reveal: String, Codable, Sendable { case hover }
+
+        let id: String
+        var anchor: Anchor?
+        var reveal: Reveal?
+    }
+
+    struct AccessoryAction: Codable, Equatable, Sendable {
+        let id: String
+        let label: String
+        let symbol: String
+
+        var isValid: Bool {
+            DynamicToolManifest.isIdentifier(id) && DynamicToolManifest.isLabel(label)
+                && DynamicToolManifest.isIdentifier(symbol)
+        }
+    }
+
+    struct Layout: Codable, Equatable, Sendable {
+        enum Horizontal: String, Codable, Sendable { case leading, center, trailing }
+        enum Vertical: String, Codable, Sendable { case top, center, bottom, firstTextBaseline, lastTextBaseline }
+        enum Distribution: String, Codable, Sendable { case equal, leading, center, trailing, spaceBetween }
+        enum Width: String, Codable, Sendable { case fit, fill }
+        enum Spacing: String, Codable, Sendable { case none, xs, sm, md, lg, xl, xxl }
+        enum Surface: String, Codable, Sendable { case flat, bordered, dashed }
 
         var alignment: Horizontal?
         var textAlignment: Horizontal?
@@ -61,13 +90,16 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
         var minWidth: Int?
         var maxWidth: Int?
         var minHeight: Int?
+        var height: Int?
+        var surface: Surface?
 
         func isValid(for type: Kind) -> Bool {
             (type == .row || (verticalAlignment == nil && distribution == nil))
-                && (spacing == nil || type == .row || type == .section)
+                && (spacing == nil || type == .row || type == .section || type == .flow)
                 && (minWidth.map { (0...1600).contains($0) } ?? true)
                 && (maxWidth.map { (1...1600).contains($0) && $0 >= (minWidth ?? 0) } ?? true)
                 && (minHeight.map { (0...800).contains($0) } ?? true)
+                && (height.map { (type == .section || type == .flow) && minHeight == nil && (64...800).contains($0) } ?? true)
         }
     }
 
@@ -75,6 +107,7 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
     let type: Kind
     var label: String?
     var text: String?
+    var badge: Badge?
     var rows: [DynamicToolRow]?
     var progress: Double?
     var controlSize: ProgressControlSize?
@@ -82,26 +115,49 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
     var disabled: Bool?
     var value: DynamicToolValue?
     var options: [DynamicToolOption]?
+    var pickerStyle: PickerStyle?
+    var labelPlacement: LabelPlacement?
+    var buttonStyle: ButtonStyle?
     var min: Int?
     var max: Int?
     var children: [String]?
+    var width: Int?
+    var height: Int?
+    var layers: [Layer]?
     var notifyOnChange: Bool?
     var emptyText: String?
     var hasMore: Bool?
     var gridColumns: Int?
+    var dropTarget: DropTarget?
     var tableHeaders: [String]?
     var metadata: [DynamicToolMetadata]?
     var image: Data?
+    var imageSource: DynamicToolImageSource?
+    var imageHeight: Int?
+    var activateOnClick: Bool?
+    var draggable: Bool?
+    var accessoryAction: AccessoryAction?
+    var hoverLabel: String?
     var layout: Layout?
+    var selection: DynamicToolFileSelection?
+    var filePickerStyle: FilePickerStyle?
+    var maskSource: DynamicToolMaskSource?
+    var canvasHeight: Int?
+    var editorHeight: Int?
 
     static let maximumImageBytes = 40 * 1024
+    private static let editorHeightRange = 64...320
 
     var isTextInput: Bool { type == .text || type == .multiline || type == .search || type == .password }
-    var isDiscreteInput: Bool { type == .toggle || type == .picker || type == .stepper || type == .date }
+    var isHostInput: Bool { type == .filePicker || type == .imageMask }
+    var debouncesChanges: Bool { type == .search || (type == .multiline && notifyOnChange == true) }
+    var isDiscreteInput: Bool { type == .toggle || type == .picker || type == .stepper || type == .date || isHostInput }
     var isInput: Bool { isTextInput || isDiscreteInput }
     var isCollection: Bool { type == .list || type == .grid || type == .table }
-    var isInteractive: Bool { isInput || type == .button || isCollection }
-    var isContainer: Bool { type == .section || type == .row }
+    var isActivatable: Bool { type == .button || (type == .image && activateOnClick == true) }
+    var hasImage: Bool { image != nil || imageSource != nil }
+    var isInteractive: Bool { isInput || isActivatable || isCollection || draggable == true || accessoryAction != nil }
+    var childIDs: [String] { layers?.map(\.id) ?? children ?? [] }
     var numberRange: ClosedRange<Int>? {
         guard let min, let max, (-1_000_000...1_000_000).contains(min),
             (-1_000_000...1_000_000).contains(max), min < max else { return nil }
@@ -115,6 +171,8 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
         case .toggle: return .flag(false)
         case .picker: return options?.first.map { .text($0.id) }
         case .stepper: return numberRange.map { .number($0.lowerBound) }
+        case .filePicker: return selection?.emptyValue
+        case .imageMask: return .text("")
         default: return nil
         }
     }
@@ -126,13 +184,15 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
         case (.toggle, .flag): return true
         case (.picker, .text(let id)): return options?.contains(where: { $0.id == id }) == true
         case (.stepper, .number(let number)): return numberRange?.contains(number) == true
+        case (.filePicker, _): return selection?.accepts(input) == true
+        case (.imageMask, .text(let path)): return path.isEmpty || DynamicToolLocalPath.isValid(path)
         default: return false
         }
     }
 
     func validate() throws {
         let needsLabel = isInput || type == .button || type == .label
-        let allowsLabel = type != .divider && type != .row && type != .spacer
+        let allowsLabel = type != .divider && type != .row && type != .stack && type != .spacer
         let allowsShowLabel = type == .progress || type == .text || type == .multiline
         let validBounds = type == .stepper ? numberRange != nil : min == nil && max == nil
         guard DynamicToolManifest.isIdentifier(id), label.map(DynamicToolManifest.isLabel) ?? true,
@@ -140,12 +200,27 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
             rows == nil || isCollection,
             (progress == nil && controlSize == nil) || type == .progress,
             showLabel == nil || allowsShowLabel,
+            pickerStyle == nil || type == .picker,
+            labelPlacement == nil || type == .stepper || (type == .picker && pickerStyle == .menu),
+            buttonStyle == nil || type == .button,
+            imageHeight.map({ type == .image && (16...640).contains($0) }) ?? true,
+            activateOnClick == nil || type == .image,
+            draggable == nil || type == .image,
+            accessoryAction.map({ type == .image && $0.isValid }) ?? true,
+            hoverLabel.map({ type == .image && DynamicToolManifest.isLabel($0) }) ?? true,
+            badge == nil || type == .label,
             disabled == nil || isInteractive,
             text == nil || type == .markdown || type == .label,
             (text?.utf8.count ?? 0) <= 256 * 1024,
             progress.map({ (0...1).contains($0) }) ?? true,
-            value.map(accepts) ?? true,
-            notifyOnChange == nil || isDiscreteInput,
+            value.map({ !isHostInput && accepts($0) }) ?? true,
+            (type == .filePicker) == (selection != nil),
+            filePickerStyle == nil || type == .filePicker,
+            dropTarget == nil || type == .section || type == .flow,
+            (type == .imageMask) == (maskSource != nil), maskSource?.isValid ?? true,
+            canvasHeight.map({ type == .imageMask && (120...640).contains($0) }) ?? true,
+            editorHeight.map({ type == .multiline && Self.editorHeightRange.contains($0) }) ?? true,
+            notifyOnChange == nil || isDiscreteInput || type == .multiline,
             type != .date || value != nil,
             validBounds, layout.map({ $0.isValid(for: type) }) ?? true,
             (emptyText == nil && hasMore == nil) || isCollection,
@@ -156,10 +231,20 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
             guard type == .picker, (1...24).contains(options.count), options.allSatisfy(\.isValid),
                 Set(options.map(\.id)).count == options.count else { throw invalid }
         } else if type == .picker { throw invalid }
-        if let children {
-            let limit = type == .row ? 4 : 16
-            guard isContainer, (1...limit).contains(children.count) else { throw invalid }
-        } else if isContainer { throw invalid }
+        switch type {
+        case .stack:
+            guard children == nil, let width, (1...1600).contains(width), let height, (1...800).contains(height),
+                let layers, (1...16).contains(layers.count), layers.allSatisfy({ DynamicToolManifest.isIdentifier($0.id) }),
+                Set(childIDs).count == layers.count else { throw invalid }
+        default:
+            guard width == nil, height == nil, layers == nil else { throw invalid }
+            let count = children?.count ?? 0
+            switch type {
+            case .row: guard (1...4).contains(count) else { throw invalid }
+            case .section, .flow: guard (1...16).contains(count) else { throw invalid }
+            default: guard children == nil else { throw invalid }
+            }
+        }
     }
 
     private func validateContent() throws {
@@ -183,6 +268,9 @@ struct DynamicToolComponent: Decodable, Equatable, Identifiable, Sendable {
         }
         if let image {
             guard type == .image, (1...Self.maximumImageBytes).contains(image.count) else { throw invalid }
+        }
+        if let imageSource {
+            guard type == .image, image == nil, imageSource.isValid else { throw invalid }
         }
     }
 

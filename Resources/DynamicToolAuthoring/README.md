@@ -1,185 +1,88 @@
-# Author Tinycast Dynamic Tools · Protocol v2
+# Author Tinycast Dynamic Tools · Protocol v3
 
-Tinycast is the native **view**. Your executable owns the model and controller. Use any language
-that can read stdin and write stdout. Tinycast does not install interpreters, run a shell, embed a
-script engine, fetch URLs, or provide an AI API. This folder is documentation and inert sample
-source. Nothing here is installed as a tool or run automatically.
+A Dynamic Tool is one local executable and a native interface described by JSON Lines. The backend owns its layout, actions, state machine, and business logic. Tinycast owns native controls, windows, drafts, and input mechanics. Tools run as your user, not in a sandbox. Install only tools you trust.
 
-## Read these files
+## Package a tool
 
-Use this folder from the **installed Tinycast app you are targeting** (`Contents/Resources/DynamicToolAuthoring/`)
-as the only reference for Tinycast's UI DSL and protocol. Use the path from **Copy Dynamic Tool
-Authoring Path** if you don't have it. If you cannot read the folder, ask for the path or a copy of
-its contents. Do not read or search Tinycast's source code, repository, unpackaged examples, or
-docs from another version; undocumented behavior is not part of the tool contract.
-
-| File | Use |
-| --- | --- |
-| [`tool-manifest.gbnf`](tool-manifest.gbnf) | Constrain generation of one `tool.json` manifest. |
-| [`backend-line.gbnf`](backend-line.gbnf) | Constrain one JSON object your program sends to Tinycast: `view`, `update`, or `batch`. |
-| [`host-event.gbnf`](host-event.gbnf) | Reference for `hello`, `activate`, `select`, `change`, `loadMore`, and `close` from Tinycast. |
-| [`Echo.tinycast-tool/`](Echo.tinycast-tool) | Runnable, offline Python example with a form, Markdown output, and an atomic update. |
-
-The grammars use llama.cpp GBNF, with `root` as the entry rule. Each protocol grammar represents **one
-physical JSON line**, with an optional ending LF or CRLF. They produce a canonical key order; JSON
-key order is not significant on the real wire. Decode incoming events with a JSON parser, not a
-regex or the canonical event grammar. Neither grammar substitutes for Tinycast's validation of
-cross-references, layout cycles, types of patch targets, date validity, or byte limits.
-
-## If the UI DSL cannot express the request
-
-Use documented components and layout together where they fit. If the requested UI still needs a
-missing capability, stop on that part and return a short **Tinycast feature request**: describe the
-desired user-visible behavior, what the bundled DSL cannot express, and the smallest host-side
-capability that would unblock it. Don't invent fields or components, fake native controls with
-text or images, or drive animations with repeated updates. Don't silently substitute a different UI.
-
-## Package and run a tool
-
-1. Create a directory named `Something.tinycast-tool` containing `tool.json` and an executable entry
-   such as `echo.py`. A script needs a valid shebang and execute permission (`chmod +x echo.py`).
-2. Set `version` to `2`, choose a unique `id` and `keyword`, and put the **basename** of the executable
-   in `entry`. Do not use an absolute path, an argument string, or a symbolic link. IDs and the
-   keyword are 1–96 ASCII letters, digits, `-`, `_` or `.`; `entry` cannot start with a dot.
-3. Copy the directory to **Settings → Dynamic Tools → Open Folder**, then click **Reload**. Find the
-   tool by keyword in the launcher, or click **Open** in Settings. Type the exact keyword followed by
-   a space and text (e.g. `echo-demo Hello world`) to open a new session with a launch argument.
-
-Tinycast executes the entry directly with the tool directory as its working directory. Only a limited
-`PATH` and `LANG` are supplied; for Python, `#!/usr/bin/env python3` works if Python is available on
-that path. Ship your dependencies separately. The protocol is **not a sandbox**: inspect the code
-before placing a package in Tools, and do not put credentials in `tool.json` or in an example file.
-
-## Initialize, receive events, update the view
-
-1. **Read stdin** as UTF-8 JSON Lines. Check `type == "hello"` and `version == 2`; read the optional
-   `argument` string (up to 8 KiB in UTF-8), e.g. `{"type":"hello","version":2,"argument":"Hello world"}`.
-   It is one string, not shell arguments. Decide in the backend whether to start work or prefill a field.
-   Without launcher input, `argument` is omitted. Do not emit status logs to stdout; diagnostics belong
-   on stderr. Tinycast does not retain stderr.
-2. **Send the first view** promptly (within five seconds). It contains `type: "view"`, `version: 2`, a
-   positive `revision` (start with `1`), and the flat `components` array. Write one line and flush.
-3. **Handle user events**. Each event has the current `revision`, the component ID in `source`, and a
-   `values` snapshot. A row event also carries `row`. IDs are stable across ordinary updates.
-4. **Emit display updates**. `update` has the active `revision`, `target`, `op` and changed fields.
-   `batch` groups up to 32 patch bodies atomically: it has `revision` once, and each entry has
-   `target` and `op` without a message `type` or `revision`. A failing patch rejects the batch.
-5. **Change the structure** with a new `view` and a higher revision. Input drafts with the same ID
-   and type are retained if still valid and you omit `value`; explicit `value` overrides the draft.
-   Updates to an old revision are ignored. The backend should also discard delayed responses from
-   earlier searches *within* the same revision.
-
-`replace` changes only supplied properties. Use `append` with `text` for Markdown streaming or
-with `rows` for pagination. For layout changes, new column definitions, or removing an optional
-property, send a new view. A tool's own Stop button is an ordinary `activate` event, not a reserved
-`stop` message.
-
-## Arrange components
-
-A component can end in an optional `layout` object. Keep these fields in the order shown when using
-`backend-line.gbnf`. Omit fields to keep the host defaults. Change a layout by sending a new `view`.
-
-| Field | Options |
-| --- | --- |
-| `alignment` | `leading`, `center`, `trailing`: position the component in its slot; a section also uses it as the default alignment for its children. |
-| `textAlignment` | `leading`, `center`, `trailing`: align text separately from its component. Native controls retain their own layout where applicable. |
-| `verticalAlignment` | Rows only: `top` (default), `center`, `bottom`, `firstTextBaseline`, `lastTextBaseline`. |
-| `distribution` | Rows only: `equal` (default flexible slots), `leading`, `center`, `trailing` (group children), `spaceBetween` (spread children across the row). |
-| `spacing` | Rows and sections only: `none`, `xs`, `sm`, `md`, `lg`, `xl`, `xxl`. |
-| `padding`, `paddingHorizontal`, `paddingVertical` | Same tokens as `spacing`. Axis-specific values override uniform padding. |
-| `width` | `fit` for natural size; `fill` for available width. An explicit maximum can constrain either. |
-| `minWidth`, `maxWidth`, `minHeight` | Integer macOS points: width 0–1600 (`maxWidth` at least 1) and minimum height 0–800. |
-
-Use a `spacer` between row children for flexible empty space. For a right-positioned chat message
-with left-aligned text in a left-to-right interface, make it its own Markdown component:
+Create a `Name.tinycast-tool` directory with `tool.json` and a regular, executable entry file, for example:
 
 ```json
-{"id":"user-turn","type":"markdown","text":"Hello!","layout":{"alignment":"trailing","textAlignment":"leading","padding":"sm","width":"fit","maxWidth":380}}
+{"version":3,"id":"example.echo","name":"Echo","keyword":"echo","entry":"echo.py"}
 ```
 
-## Stream Markdown
+Install it in **Settings → Dynamic Tools → Open Folder**, then **Reload**. The package directory can be a symlink to another `.tinycast-tool` directory; its manifest and entry cannot be symlinks. Debug and production have separate Tools directories. See the offline [`Echo.tinycast-tool`](Echo.tinycast-tool) example. `tool-manifest.gbnf`, `backend-line.gbnf`, and `host-event.gbnf` define canonical field order for constrained generation; decode actual messages as JSON objects, not ordered strings.
 
-Use a `markdown` component and append **only the new text** in each `update`. Tinycast renders the
-accumulated Markdown after each update, so chunks can split a Markdown construct. Flush each line:
+## Initialize and commit
+
+Only protocol v3 is supported. There is no capability negotiation, old-version parser, or fallback. Read `hello` from stdin and require `version:3`. It may carry an `argument` (one string, at most 8 KiB), and an `imageMaskSourceDirectory` if private staging is available. Without that directory, do not use path-backed images or an `imageMask`; inline `image` still works. Each direction uses UTF-8 JSONL, with a hard **64 KiB per line** (excluding newline). Flush each line and use stderr for diagnostics.
+
+Send exactly one `snapshot` within five seconds. Canonical envelope order: `type, version, presentation?, components`. Optional `presentation` is `followBottom?, footer?, bodyAlignment?, dialog?`. The initial committed `revision` and `structureRevision` are both 1. For example:
 
 ```jsonl
-{"type":"view","version":2,"revision":1,"components":[{"id":"reply","type":"markdown","label":"Reply"}]}
-{"type":"update","revision":1,"target":"reply","op":"append","text":"**First"}
-{"type":"update","revision":1,"target":"reply","op":"append","text":" result**\n\n- Next item"}
+{"type":"snapshot","version":3,"components":[{"id":"refs","type":"flow","label":"References (0)","children":["empty","clear"],"dropTarget":"imagesAndItems"},{"id":"empty","type":"label","label":"No images"},{"id":"clear","type":"button","label":"Clear","disabled":true},{"id":"prompt","type":"multiline","label":"Prompt","editorHeight":140},{"id":"tasks","type":"flow","children":["card"]},{"id":"card","type":"stack","width":144,"height":96,"layers":[{"id":"busy"}]},{"id":"busy","type":"progress","label":"Working"}]}
 ```
 
-For a chat window, set `"followBottom":true` and `"footer":"composer"` on the **view**, before
-`components` in the grammar. `footer` points to a root component that is placed below the scrolling
-area. Use a `section` for the composer to group a multiline input and Send/Stop buttons. Leave the
-Markdown transcript outside that section. Following is off by default; when enabled, Tinycast
-starts at the bottom, pauses while the user reads above it, and resumes on returning to the bottom.
+After initialization, send only `transaction`. Canonical order: `type, id, baseRevision, operations?, presentation?`. `id` is a correlation ID with the same syntax as component IDs; use a new ID for each attempt. Provide 1–96 operations, an optional replacement `presentation`, or presentation alone. Omitted `presentation` leaves it untouched; when supplied it is a full descriptor, so `{}` restores defaults and closes a sheet.
+
+| Canonical operation | Effect |
+| --- | --- |
+| `{"op":"put","node":{…}}` | Add a complete component or replace the complete declaration at its ID. Existing entries keep array position; new entries append. |
+| `{"op":"set","id":"x","fields":{…}}` | Replace only named component fields (including `children` or `layers`). `null` clears an optional field. No nested merge; `layout` and lists are whole values. Cannot change `id` or `type`. |
+| `{"op":"remove","id":"x"}` | Remove this node, not its descendants. Reparent or remove descendants and repair references in the same transaction. A removed ID cannot be re-added in that transaction. |
+| `{"op":"append","id":"x","text":"…"}` | Append text to Markdown; alternatively use `rows` to append collection rows. |
+
+Operations apply in order to a private candidate. Temporary missing graph references are allowed until the end. The final graph must have valid field types, bounds, authorized sources, and legal references. No part is published on failure. The same ID/type retains its draft if valid; an explicit `value` write uses the final declared value (`set` with `value:null` resets to the default). `filePicker` and `imageMask` are host-owned and cannot take a backend `value`. Omit `value` from a `put` to preserve an existing draft. Keep mounted controls in the same parent and order where possible to retain native focus, selection, scroll position, and decoding state; relocating or removing a view can unmount it.
+
+### Replace an empty area and finish a card
+
+These two transactions apply to the snapshot above. The inline image is a one-pixel PNG for illustration; use your own PNG/JPEG or an authorized `imageSource`.
 
 ```jsonl
-{"type":"view","version":2,"revision":1,"followBottom":true,"footer":"composer","components":[{"id":"chat","type":"markdown"},{"id":"composer","type":"section","children":["prompt","send"]},{"id":"prompt","type":"multiline","label":"Message"},{"id":"send","type":"button","label":"Send"}]}
+{"type":"transaction","id":"ref-1","baseRevision":1,"operations":[{"op":"remove","id":"empty"},{"op":"put","node":{"id":"ref-1","type":"image","image":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOwWLMHAALAAaHAdHx6AAAAAElFTkSuQmCC","imageHeight":52,"layout":{"minWidth":52,"maxWidth":52,"minHeight":52}}},{"op":"put","node":{"id":"pick","type":"filePicker","label":"+","selection":"image","filePickerStyle":"compact","layout":{"minWidth":52,"maxWidth":52,"minHeight":52,"surface":"dashed"}}},{"op":"set","id":"refs","fields":{"label":"References (1)","children":["ref-1","pick","clear"]}},{"op":"set","id":"clear","fields":{"disabled":false}}]}
+{"type":"transaction","id":"task-1","baseRevision":2,"operations":[{"op":"remove","id":"busy"},{"op":"put","node":{"id":"result","type":"image","image":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOwWLMHAALAAaHAdHx6AAAAAElFTkSuQmCC","imageHeight":96,"activateOnClick":true,"draggable":true,"hoverLabel":"Open original"}},{"op":"set","id":"card","fields":{"layers":[{"id":"result","anchor":"fill"}]}}]}
 ```
 
-The tool owns the conversation. On `activate` from `send`, read `values.prompt`, add the user turn
-and pass the relevant turns to your model. Stream only new reply text via `append` and keep saved
-history in the backend if it should survive closing the window. Tinycast does not call a model.
+Neither transaction resends the prompt or an unrelated dialog. A `set` for one property does not change other properties, even if they were populated when the node was first declared.
 
-Keep the component ID and revision stable for the stream. Use `replace` with `"text":""` to clear
-it before a new response. See the 256 KiB accumulated limit below.
+### Revisions and concurrent writers
 
-## Close the session
+`baseRevision` must exactly equal the host's last committed revision. With independent async jobs, serialize mutations through one writer; do not build multiple transactions against the same base expecting a merge. Prefer waiting for the previous acknowledgement and recomputing operations from current backend state. Explicitly ordered optimistic pipelining is possible with successive bases, but rejection invalidates its assumptions. Treat IDs as correlation only; do not retry the same transaction blindly (an old base rejects even if the ID matches).
 
-`⌘W` or the red close button closes the window and ends the session. **End Session** does the same
-after confirmation. Tinycast sends a final `{"type":"close"}` (no revision or input values) and closes
-stdin. Handle it even if you have not sent a view yet. Save what you need, stop work, and exit;
-Tinycast asks the direct child to terminate if it has not exited after two seconds. Opening the
-tool again starts a fresh session with a new `hello`.
+```jsonl
+{"type":"committed","revision":1,"structureRevision":1}
+{"type":"committed","revision":2,"structureRevision":2,"transaction":"ref-1"}
+{"type":"rejected","revision":2,"structureRevision":2,"transaction":"outdated","reason":"Transaction baseRevision does not match the current revision."}
+```
 
-## Components and events
+A commit advances `revision` even for property-only changes. `structureRevision` advances only when node membership/types, ordered graph edges, accessory IDs, main roots/footer, or dialog identity, roots/footer, or Apply owner change. A rejection returns current versions and changes neither. Invalid initial snapshots and unrecognizable/unframed messages terminate the protocol; recognizable transaction envelopes with an identifiable ID can be rejected without ending the session. If rejected before initialization, both counters are 0.
 
-- **Layout:** `section`, `row`, `divider`, `spacer`. Containers reference IDs from the same flat array with
-  `children`; no cycles or shared children. Unreferenced nodes are roots in declaration order.
-  A `section` can have a label, a `row` cannot. Keep depth at most four and total components at most 48.
-- **Text and forms:** `text`, `multiline`, `search`, `password`, `date`, `toggle`, `picker`, `stepper`.
-  Form values are strings, booleans, or integers. Date values have the form `YYYY-MM-DD` and the
-  initial date is required. `picker` values are IDs in `options`. `stepper` needs integer `min` and
-  `max` and stays between them. Text inputs use `value`, not `text`, to set initial content.
-  For `text` and `multiline`, set `"showLabel":false` in the `view` to hide the heading above
-  the input. The required `label` still provides the placeholder and accessibility name.
-- **Display:** `label` (title and optional text), `markdown`, `progress`, `metadata`, `image`. A
-  `progress` component shows a progress bar when its `progress` field is a number from `0` to `1`.
-  Omit that field for a native spinner animated by Tinycast; don't send animation frames.
-  `progress` also accepts optional `controlSize` (`mini`, `small`, `regular`, `large`, `extraLarge`;
-  omit to inherit the system size) and `showLabel` (default `true`; `false` hides only the visual
-  label). For example, `{"id":"busy","type":"progress","label":"Waiting for a reply","controlSize":"small","showLabel":false}`
-  can sit before a separate status `label` in a `row` with `verticalAlignment: "center"` and
-  `distribution: "trailing"`. These appearance fields are set in `view`, not `replace` updates.
-  Use `replace` to set a numeric `progress` once known; send a new `view` without that number to
-  return to a spinner. Metadata items have `id`, `label`, and `value`.
-  `image` is Base64-encoded PNG/JPEG, not a URL or path. Keep it within 40 KiB decoded and 4096 pixels
-  per axis; at most four image components per view. No remote Markdown images, embedded WebKit,
-  Quick Look, audio/video, or arbitrary styling in this protocol.
-- **Collections:** `list`, `grid`, `table`. Supply `rows` with stable `id` and `title`. List/Grid can
-  show `subtitle` and `symbol`; List can also show `accessory`. Table declares `tableHeaders`, uses
-  `title` in the first column, and takes `cells` for the remaining columns. `emptyText` overrides the
-  empty message. `hasMore: true` requests a Load More button. At most 256 rows per collection.
-- **Events:** use a `button` for `activate`, a collection row for `select`, and `hasMore` for
-  `loadMore`. A `search` emits debounced `change` events; `date`, `toggle`, `picker`, and `stepper`
-  can opt in via `notifyOnChange: true`. Ordinary text edits are sent with the next user action.
-  Passwords are masked in the UI, excluded from non-button snapshots, and sent in plaintext with an
-  `activate` event. Use only trusted programs for sensitive input.
+User events carry `revision`, `structureRevision`, `source`, and a `values` snapshot, with optional event-specific fields: `row` for `select`, `paths` or `dragSource` for `drop`. Passwords are included only in `activate`. `dismissDialog` has no snapshot. `close` has no revisions or values; stop work and exit when received. Debounced input notifications survive unrelated transactions and use the current revision if the field still has the same identity/type and draft. Ignore outdated events in backend workflows as appropriate; never use one as permission to overwrite a newer graph.
 
-The manifest is limited to 16 KiB; each protocol line to 64 KiB; a text input to 8 KiB; accumulated
-Markdown to 256 KiB per component. The host rejects invalid combinations and does not execute
-text returned by the backend. See the bundled grammar for the permitted canonical fields.
+## Graph and native layout
 
-## Prompt for a coding AI
+The `components` array is flat; IDs are 1–96 characters from `[A-Za-z0-9._-]`, unique across components, dialog and accessory actions. Graph edges have exactly one parent, no cycles, and depth at most four (root depth 1). Unreferenced nodes are roots in array order. The main footer and dialog roots are separate roots, not shared with the main body. Limits: **96 components**, 13 `image`, 4 `filePicker`, 1 `imageMask`, and 8 MiB of accumulated encoded node declarations. Additional per-type bounds remain in the grammar and host validation.
 
-> Use only the authoring folder from my installed Tinycast app as the reference for Tinycast's UI
-> DSL and protocol. Read its README, three GBNF files, and bundled Echo example. If you don't have
-> that folder, ask me for it. Don't inspect Tinycast's source code, repository, or external docs.
-> If the documented DSL can't express the requested UI, stop on that part and return a brief
-> Tinycast feature request: the desired behavior, the DSL gap, and the smallest host capability
-> needed. Don't force a workaround or invent fields or components.
-> For supported behavior, make a runnable Tinycast v2 `.tinycast-tool` package. Use the grammars
-> for the manifest and backend messages, and parse stdin events as JSON. Read the optional `hello`
-> `argument`, send the initial view at revision 1, and flush every line. Keep business logic in the
-> backend, test with JSON Lines piped to the entry, and don't embed credentials.
+- `section`, `row`, and `flow` declare `children`: 1–4 for `row`, 1–16 for `section` and `flow`. `flow` wraps in order at available width. Set a width cap to define predictable wrapping. Section/flow accept `label` and `dropTarget`.
+- `stack` declares `width` (1–1600), `height` (1–800), and 1–16 `layers`, back to front. Each is `{id, anchor?, reveal?}`. Anchors: `center` (default), `topLeading`, `bottomLeading`, `bottomTrailing`, `fill`. `reveal:"hover"` also reveals on focus or accessibility focus. Decoration doesn't block click or drag. Bordered/dashed stacks clip to rounded corners.
+- `layout` supports widths, alignment, padding, spacing, minimum size, and `surface:"flat"|"bordered"|"dashed"`. `row` additionally supports `verticalAlignment` and `distribution`. `section`/`flow` can have a fixed scrolling `layout.height` (64–800 points; mutually exclusive with `minHeight`). Widths are bounded by 1600 and minimum height by 800. Group labels are outside the framed viewport.
+- `presentation.footer` pins a main root below the main scroll area. `bodyAlignment:"center"` centers the main body in the available viewport while keeping overflow scrollable; sheets are unaffected. `followBottom:true` follows streaming text when the user is at the bottom.
+- `text`, `multiline`, `search`, `password`, `date`, `toggle`, `picker`, and `stepper` use native inputs. Drafts use `value`, not `text`. `date` uses `YYYY-MM-DD`; picker values are option IDs. `pickerStyle:"menu"` and stepper both support `labelPlacement:"above"`. For text/multiline, `showLabel:false` hides the heading, not its placeholder/accessibility label. `multiline.editorHeight` is 64–320 points, including the native editor's internal padding. `search` and opted-in `multiline` (`notifyOnChange:true`) debounce 200 ms; discrete controls that opt in send a normal `change`.
+- `button` activates; `buttonStyle:"prominent"` highlights it. `list`, `grid`, and `table` use `rows`, send `select` with a row ID, and support `hasMore` (`loadMore`). `metadata` displays key/value rows. `label` supports `badge:"neutral"|"accent"|"success"|"destructive"`; `markdown` supports append up to 256 KiB per node. `progress` without a number is a spinner; with a number it is a bar (`0...1`).
+
+## Images and drag/drop
+
+Inline `image` is Base64 PNG/JPEG, at most 40 KiB decoded and 4096 pixels per axis. Alternatively use `imageSource:{id,path}`. The original stays off the wire, must be a single PNG/JPEG/HEIC/WebP up to 64 MiB, 8192 pixels per axis, and 48 megapixels. File-backed display respects EXIF and decodes up to `2 × max(layout.maxWidth, imageHeight)` on the longest edge, capped at 2560 pixels (the cap is used if width is unspecified). Keep the source immutable and give changed bytes a new source ID/path.
+
+`imageHeight` is 16–640 points (default 320). Matching `layout.minWidth`/`maxWidth` and matching `imageHeight`/`layout.minHeight` reserve an exact viewport while loading, showing the bitmap, or showing an error. The bitmap fits without cropping, even for a smaller source. `hoverLabel` has a bottom-leading caption over a black scrim with no separate input target. `activateOnClick:true` uses the image ID; `accessoryAction:{id,label,symbol}` adds an independent native button that activates with its own ID. Canonical image order is `id,type,label?,(image|imageSource)?,imageHeight?,activateOnClick?,draggable?,accessoryAction?,hoverLabel?,disabled?,layout?`.
+
+`dropTarget:"images"` receives 1–8 validated local files (`paths`). `"imagesAndItems"` additionally receives native `draggable:true` images from the same active surface and tool session (`dragSource`). Component drags use a private copy-only payload with source ID, session identity and both revisions. They contain no path. Both revisions, the current enabled source, and the target must still match at drop time; any intervening commit invalidates a drag already underway. The backend maps the source ID to its own data. OS-file drops remain subject to path and image checks and current revision at completion.
+
+## Files, masks, and modal sheets
+
+`filePicker` takes `selection:"image"|"images"|"folder"`; one selection is a path string (empty `""`), multiple images are an array (empty `[]`). A compact picker (`filePickerStyle:"compact"`) uses its label alone; fixed layout bounds apply to the visible button. Explicit flat/dashed non-prominent actions are unfilled at rest. Approved images are scoped to this session. A path-backed source must be an approved file identity or staged directly in the directory named by `hello.imageMaskSourceDirectory`. No nested paths, symlinks, or staged hard links; the host rechecks regular files and identity at read time.
+
+`presentation.dialog` attaches a native sheet to the same session. Fields: `id,title,width,height,roots,footer?,apply?` (320–1200 × 240–900 points, 1–16 dialog roots). Update ordinary nodes under the sheet without replacing its descriptor. Close/Escape/⌘W emits `dismissDialog`; omit it in the next `presentation`. Main window stays mounted and can receive backend transactions but cannot take user input while the sheet is open. `apply` identifies a normal dialog button. If present with a mask, it exports the draft before sending its usual `activate`. A pending export survives newer commits only with the same dialog/apply button/editor/source; activation then uses the current revision and values. Dismissal or ownership/source changes discard uncommitted mask edits.
+
+`imageMask` uses `maskSource:{id,path}` or `{id,image}`. Sources are up to 4096 pixels per axis and at most 64 MiB on disk or 40 KiB inline. `canvasHeight` is 120–640 points. Brush/Eraser/Lasso, Undo/Redo, Clear, zoom and pan are native. With canvas focus: `B`/`E`, `[`/`]` (±5 source pixels), ⌘Z/⇧⌘Z, and arrows in Pan mode. Scroll zooms toward the pointer; middle-button drag or the Pan tool pans. Zoom and pan don't alter exported pixels. Mask export uses EXIF-oriented full resolution and binary alpha (0 selected, 255 elsewhere), not stroke color or opacity. Its value is a host-owned PNG path or `""` for an empty selection. Inline masks publish on edit; modal masks publish only on Apply. The last applied modal history for up to 16 component/source pairs is retained in this session. Published files survive until session end; copy them if needed longer.
+
+If the DSL cannot express something, request a reusable host primitive. Don't encode a fake widget or assume Tinycast will implement a particular provider's workflow.

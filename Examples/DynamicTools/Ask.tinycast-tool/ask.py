@@ -5,14 +5,18 @@ import threading
 
 lock = threading.Lock()
 active = None
+revision = 1
 
 
 def send(message):
     print(json.dumps(message, ensure_ascii=False), flush=True)
 
 
-def update(target, op="replace", **values):
-    send(dict(type="update", revision=1, target=target, op=op, **values))
+def update(target, op="set", **values):
+    global revision
+    operation = dict(op=op, id=target, **(dict(fields=values) if op == "set" else values))
+    send(dict(type="transaction", id=f"ask-{revision}", baseRevision=revision, operations=[operation]))
+    revision += 1
 
 
 def complete():
@@ -49,11 +53,10 @@ def start_answer(question):
 def main():
     global active
     hello = json.loads(sys.stdin.readline())
-    if hello.get("type") != "hello" or hello.get("version") != 2:
+    if hello.get("type") != "hello" or hello.get("version") != 3:
         return
     question = hello.get("argument", "")
-    send({"type": "view", "version": 2, "revision": 1, "followBottom": True,
-          "footer": "composer", "components": [
+    send({"type": "snapshot", "version": 3, "presentation": {"followBottom": True, "footer": "composer"}, "components": [
         {"id": "answer", "type": "markdown", "label": "Conversation"},
         {"id": "composer", "type": "section", "children": ["question", "actions"]},
         {"id": "question", "type": "multiline", "label": "Question"},
@@ -67,14 +70,14 @@ def main():
             start_answer(question.strip())
     for line in sys.stdin:
         event = json.loads(line)
-        if event.get("type") == "close":
+        if event.get("type") in ("close", "rejected"):
             with lock:
                 if active is not None:
                     active.set()
             break
-        if event.get("type") != "activate" or event.get("revision") != 1:
-            continue
         with lock:
+            if event.get("type") != "activate" or event.get("revision") != revision:
+                continue
             if event.get("source") == "stop" and active is not None:
                 active.set()
                 active = None

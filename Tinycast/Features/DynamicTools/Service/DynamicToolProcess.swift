@@ -78,7 +78,7 @@ final class DynamicToolProcess {
         }
     }
 
-    func close() {
+    func close(onTerminate: @escaping @MainActor () -> Void) {
         continuation.finish()
         let writer = input.fileHandleForWriting
         let finalEvent = try? DynamicToolEvent.close.encoded()
@@ -89,6 +89,7 @@ final class DynamicToolProcess {
         Task {
             try? await Task.sleep(for: .seconds(2))
             terminate()
+            onTerminate()
         }
     }
 

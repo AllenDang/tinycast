@@ -2,7 +2,7 @@
 
 对照的是 Alfred 6 的 Alfred UI Toolkit，以及 Raycast 2 可供第三方使用的扩展视图。Raycast 内置 AI Chat、
 Glaze 的独立应用生成、两家的服务侧集成都不等同于 UI API。竞品源码实例和证据边界见
-[动态 UI 竞品研究](dynamic-ui-research.md)。当前 Tinycast 字段见 [v2 协议](dynamic-tools-protocol-v2.md)。
+[动态 UI 竞品研究](dynamic-ui-research.md)。当前 Tinycast 字段见 [v3 协议](dynamic-tools-protocol-v3.md)。
 
 对齐的目标是**能实现同类工具**，不是兼容 `.alfredui`、运行 React 扩展，或让宿主接管工具的业务逻辑。
 工具可以选任意语言；界面、用户事件及显示用状态由协议定义，任务、IO、持久化和业务导航由后端决定。

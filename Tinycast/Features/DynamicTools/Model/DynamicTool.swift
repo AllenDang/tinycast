@@ -1,7 +1,7 @@
 import Foundation
 
 struct DynamicToolManifest: Decodable, Equatable, Sendable {
-    static let protocolVersion = 2
+    static let protocolVersion = 3
     static let symbol = "macwindow.badge.plus"
     static let maximumBytes = 16 * 1024
     static let packageExtension = "tinycast-tool"
@@ -52,6 +52,7 @@ struct DynamicToolInvocation {
 
 struct DynamicTool: Equatable, Identifiable, Sendable {
     let manifest: DynamicToolManifest
+    let installation: URL
     let directory: URL
     let executable: URL
 

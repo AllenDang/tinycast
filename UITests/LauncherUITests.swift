@@ -215,7 +215,7 @@ final class LauncherUITests: XCTestCase {
         XCTAssertEqual(pin.label, "Pin Window on Top")
     }
 
-    func testDynamicToolV2RendersFormAndKeepsDraftAcrossLayoutChanges() throws {
+    func testDynamicToolRendersFormAndKeepsDraftAcrossTransactions() throws {
         let nodePaths = ["/usr/bin/node", "/bin/node", "/opt/homebrew/bin/node", "/usr/local/bin/node"]
         try XCTSkipUnless(nodePaths.contains(where: FileManager.default.isExecutableFile(atPath:)),
             "The v2 protocol sample uses a locally installed Node.js.")

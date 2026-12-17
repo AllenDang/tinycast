@@ -1,7 +1,7 @@
 # Tinycast 动态工具：原生视图宿主与协议
 
 **状态：原型。** 竞品资料见[动态 UI 竞品研究](dynamic-ui-research.md)。宿主只接受
-[协议 v2](dynamic-tools-protocol-v2.md)，格式尚未冻结。竞品覆盖差距见[对齐清单](dynamic-ui-parity.md)。
+[协议 v3](dynamic-tools-protocol-v3.md)，格式尚未冻结。竞品覆盖差距见[对齐清单](dynamic-ui-parity.md)。
 
 ## MVC 边界
 
@@ -16,7 +16,7 @@ Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它�
 
 1. 打开 **Settings → Dynamic Tools → Open Folder**。目录为
    `~/Library/Application Support/<bundle identifier>/Tools/`。稳定版和 Dev 是独立目录。
-2. 放入一个 `.tinycast-tool` 目录，包含 `tool.json` 和有执行权限的入口文件，然后点 **Reload**。
+2. 放入一个 `.tinycast-tool` 目录或指向同后缀目录的符号链接，然后点 **Reload**；清单和入口文件不能是符号链接。
 3. 从启动器按名称或关键词搜索后回车，或在设置列表点 **Open**，直接打开独立窗口并启动后端。
    已连接的工具再次打开时回到原窗口。也可以输入完整关键词、空格和参数（如 `ask 今天天气如何`）：回车
    开启新会话，宿主在 `hello` 中把后面的文字作为一个字符串交给工具，不打断已有会话。
@@ -24,7 +24,7 @@ Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它�
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "id": "com.tinycast.examples.ask",
   "name": "Ask (Offline Demo)",
   "keyword": "ask",
@@ -52,8 +52,8 @@ Tinycast 负责工具发现、显式启动、管道和窗口生命周期。它�
 stdin 是宿主事件，stdout 是后端消息，一行一个 UTF-8 JSON 对象，发送后应 flush。stderr 不进入协议，
 Tinycast 不保存其内容。每个窗口会话有一个按需启动的后端，顺序处理收到的消息。
 
-宿主发 `{"type":"hello","version":2}`，后端发送第一个带 `revision` 的 `view`。组件、事件、更新规则和完整
-消息示例见 [v2 协议与组件参考](dynamic-tools-protocol-v2.md)。没有旧版回退或自动迁移。
+宿主发 `{"type":"hello","version":3}`，后端发送一次 `snapshot`，此后只发送原子 `transaction`。组件、事件、更新规则和完整
+消息示例见 [v3 协议与组件参考](dynamic-tools-protocol-v3.md)。没有旧版回退或自动迁移。
 
 ## 窗口与会话
 
@@ -71,7 +71,7 @@ stdin，给后端两秒收尾，仍未退出时向直接子进程请求终止。
 
 ## 样例与验证
 
-[Examples/DynamicTools](../Examples/DynamicTools) 提供使用同一套 v2 协议的本地后端：
+[Examples/DynamicTools](../Examples/DynamicTools) 提供使用同一套 v3 协议的本地后端：
 
 - **Ask (Offline Demo)**（Python）：复制整个 `Ask.tinycast-tool` 目录到 Tools。它离线模拟回答增量；
   回复以 Markdown 流式追加，输入区固定在底部，可连续发送多轮问题。输入校验、按钮状态和 Stop 都在脚本里。
