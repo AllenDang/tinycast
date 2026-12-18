@@ -1,3 +1,4 @@
+import AppKit
 import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
@@ -7,21 +8,23 @@ private extension UTType {
 }
 
 extension DynamicToolComponentDrag: Transferable {
+    init?(pasteboardData: Data) {
+        guard pasteboardData.count <= 512,
+            let drag = try? JSONDecoder().decode(Self.self, from: pasteboardData) else { return nil }
+        self = drag
+    }
+
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .tinycastComponentDrag) { try JSONEncoder().encode($0) }
             .visibility(.ownProcess)
     }
 }
 
-enum DynamicToolDropItem: Transferable {
+extension NSPasteboard.PasteboardType {
+    static let componentDrag = Self(UTType.tinycastComponentDrag.identifier)
+}
+
+enum DynamicToolDropItem {
     case component(DynamicToolComponentDrag)
     case file(URL)
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(importedContentType: .tinycastComponentDrag) { bytes in
-            guard bytes.count <= 512 else { throw DynamicToolError.invalid("Invalid component drag.") }
-            return Self.component(try JSONDecoder().decode(DynamicToolComponentDrag.self, from: bytes))
-        }
-        ProxyRepresentation(importing: { (url: URL) in Self.file(url) })
-    }
 }

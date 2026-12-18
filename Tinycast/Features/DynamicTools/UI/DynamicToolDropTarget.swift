@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct DynamicToolDropTarget: ViewModifier {
@@ -22,13 +23,10 @@ struct DynamicToolDropTarget: ViewModifier {
         }
     }
 
-    @ViewBuilder
     private func destination(_ content: some View) -> some View {
-        if mode == .imagesAndItems {
-            content.dropDestination(for: DynamicToolDropItem.self, action: { items, _ in receiveItems(items) },
-                isTargeted: setTargeted)
-        } else {
-            content.dropDestination(for: URL.self, action: { urls, _ in receive(urls) }, isTargeted: setTargeted)
+        content.overlay {
+            DynamicToolNativeDropDestination(mode: mode, canReceive: session.canSendActions && !receiving,
+                onTargeted: setTargeted, onDrop: receiveItems)
         }
     }
 
@@ -58,5 +56,78 @@ struct DynamicToolDropTarget: ViewModifier {
             }
         }
         return true
+    }
+}
+
+private struct DynamicToolNativeDropDestination: NSViewRepresentable {
+    let mode: DynamicToolComponent.DropTarget
+    let canReceive: Bool
+    let onTargeted: (Bool) -> Void
+    let onDrop: ([DynamicToolDropItem]) -> Bool
+
+    func makeNSView(context: Context) -> DropView { DropView() }
+
+    func updateNSView(_ view: DropView, context: Context) {
+        view.configure(self)
+    }
+
+    final class DropView: NSView {
+        private var destination: DynamicToolNativeDropDestination?
+
+        func configure(_ destination: DynamicToolNativeDropDestination) {
+            let changed = self.destination?.mode != destination.mode
+            self.destination = destination
+            if changed {
+                unregisterDraggedTypes()
+                let fileTypes: [NSPasteboard.PasteboardType] = [.fileURL, .URL]
+                registerForDraggedTypes(destination.mode == .imagesAndItems ? fileTypes + [.componentDrag] : fileTypes)
+            }
+        }
+
+        // AppKit routes registered drops separately from mouse hit testing.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+        override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+            let accepts = acceptsDrag(sender)
+            destination?.onTargeted(accepts)
+            return accepts ? .copy : []
+        }
+
+        override func draggingExited(_ sender: (any NSDraggingInfo)?) { destination?.onTargeted(false) }
+
+        override func draggingEnded(_ sender: any NSDraggingInfo) { destination?.onTargeted(false) }
+
+        override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+            guard acceptsDrag(sender) else { return false }
+            sender.animatesToDestination = false
+            return true
+        }
+
+        override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+            destination?.onTargeted(false)
+            guard let destination, let items = sender.draggingPasteboard.pasteboardItems else { return false }
+            let allowsComponent = destination.mode == .imagesAndItems && sender.draggingSource != nil
+            let payload = items.compactMap { item in
+                decode(item, allowsComponent: allowsComponent)
+            }
+            return payload.count == items.count && destination.onDrop(payload)
+        }
+
+        private func acceptsDrag(_ sender: any NSDraggingInfo) -> Bool {
+            destination?.canReceive == true && sender.draggingSourceOperationMask.contains(.copy)
+        }
+
+        private func decode(_ item: NSPasteboardItem, allowsComponent: Bool) -> DynamicToolDropItem? {
+            if item.types.contains(.componentDrag) {
+                guard allowsComponent, let data = item.data(forType: .componentDrag),
+                    let drag = DynamicToolComponentDrag(pasteboardData: data) else { return nil }
+                return .component(drag)
+            }
+            guard let string = item.string(forType: .fileURL) ?? item.string(forType: .URL),
+                let url = URL(string: string) else { return nil }
+            return .file(url)
+        }
     }
 }

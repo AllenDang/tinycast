@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+import base64
+import json
+from pathlib import Path
+import struct
+import sys
+import time
+import zlib
+
+
+def png(r, g, b):
+    def chunk(kind, data):
+        return struct.pack('!I', len(data)) + kind + data + struct.pack('!I', zlib.crc32(kind + data))
+    data = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', 64, 64, 8, 2, 0, 0, 0))
+    data += chunk(b'IDAT', zlib.compress((b'\0' + bytes((r, g, b)) * 64) * 64)) + chunk(b'IEND', b'')
+    return base64.b64encode(data).decode()
+
+
+def emit(message):
+    print(json.dumps(message), flush=True)
+
+
+def record(message):
+    with Path(__file__).resolve().parents[1].joinpath('backend-events.tsv').open('a') as log:
+        print(f'{time.time():.6f}\t{message}', file=log)
+
+
+assert json.loads(input())['type'] == 'hello'
+emit(dict(type='snapshot', version=3, components=[
+    dict(id='target', type='flow', dropTarget='imagesAndItems', children=['caption', 'edit'],
+         layout=dict(width='fill', height=240, surface='dashed', padding='xl')),
+    dict(id='caption', type='label', label='Native drop timing'),
+    dict(id='edit', type='multiline', label='Focus probe', showLabel=False, notifyOnChange=True),
+    dict(id='source', type='image', image=png(80, 80, 80), imageHeight=40, draggable=True),
+]))
+for line in sys.stdin:
+    event = json.loads(line)
+    kind = event['type']
+    if kind == 'close':
+        break
+    if kind == 'committed':
+        record(f"commit:{event['revision']}")
+    if kind == 'rejected':
+        sys.exit(event)
+    if kind == 'change':
+        record(f"change:{event.get('values', {}).get('edit', '')}")
+    if kind != 'drop':
+        continue
+    if event.get('dragSource') == 'source':
+        record('drop:component')
+    else:
+        assert event['paths'][0].endswith('/probe.jpg'), event
+        record('drop')
+    time.sleep(1.2)
+    record('publish')
+    preview = dict(id='preview', type='image', image=png(0, 255, 0), imageHeight=96,
+                   layout=dict(minWidth=96, maxWidth=96, minHeight=96))
+    emit(dict(type='transaction', id='preview', baseRevision=event['revision'], operations=[
+        dict(op='put', node=preview),
+        dict(op='set', id='target', fields=dict(children=['preview', 'edit'])),
+    ]))

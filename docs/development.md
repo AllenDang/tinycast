@@ -122,6 +122,31 @@ without a backend. For a desktop smoke test, exercise single/multiple picks and
 Cancel, lasso a circle, subtract with the brush, Undo and Clear, and restore the same canvas after
 a view temporarily hides it. Submit the oriented source and exported mask together to check alignment.
 
+### Measure native Dynamic Tool drop completion
+
+Build Debug as above, but don't open or install the app. On an unlocked desktop, run from a
+terminal with Accessibility, Input Monitoring, and Screen Recording access. Leave the mouse alone
+during the probe: it uses the upper-left portion of the primary display.
+
+```sh
+products="$PWD/build/DynamicToolMaskDev/Build/Products/Debug"
+SCENARIO=all TRIALS=3 Tools/run-dynamic-tool-native-drop-probe.sh "$products"
+ANIMATE=1 TRIALS=3 Tools/run-dynamic-tool-native-drop-probe.sh "$products"
+```
+
+The probe hosts the real Dynamic Tool view in an isolated process. A second process starts an
+AppKit drag of a local JPEG; a session event tap records mouse-up. The display stream tracks magenta
+drag-preview pixels separately from the green thumbnail published by the offline worker after 1.2 s.
+The drop end is the **settled ghost-free frame**, not the source's end callback or a single
+transient blank frame. Timestamped logs are left in the printed `/tmp/tinycast-native-drop.*`
+directory. `ANIMATE=1` changes only the animation flag in the probe build. To compare the old
+SwiftUI target, pass the pre-fix commit as the second argument. `FIXTURE` may point to a trusted
+offline tool with the same log format and a drop region at the same coordinates.
+The `all` suite also drops a SwiftUI component token within one process, rejects a text file, and
+types into an input inside the drop region to check that the AppKit overlay doesn't intercept clicks.
+
+### Check Dynamic Tool layout offscreen
+
 The offscreen AppKit layout check measures the actual SwiftUI thumbnail in a width-limited row:
 
 ```sh
