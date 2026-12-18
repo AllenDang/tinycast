@@ -83,6 +83,7 @@ real Launcher input on an isolated, optimized app channel; see [launcher-perform
 It requires an interactive desktop and is not part of headless CI.
 
 The dynamic tool prototype uses [external backends and a JSON Lines UI protocol](dynamic-tools-proposal.md).
+For isolated launcher-to-form measurement, see [Dynamic Tool open performance](dynamic-tool-open-performance.md).
 From the repository root, compile its standalone model/transport harness with:
 
 ```sh

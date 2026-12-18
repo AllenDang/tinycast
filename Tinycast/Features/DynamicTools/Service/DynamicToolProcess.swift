@@ -16,7 +16,7 @@ final class DynamicToolProcess {
     private let continuation: AsyncThrowingStream<DynamicToolMessage, Error>.Continuation
     let messages: AsyncThrowingStream<DynamicToolMessage, Error>
 
-    init(tool: DynamicTool) throws {
+    init(tool: DynamicTool, opening: DynamicToolOpenTrace? = nil) throws {
         let stream = AsyncThrowingStream<DynamicToolMessage, Error>.makeStream(bufferingPolicy: .bufferingOldest(128))
         messages = stream.stream
         continuation = stream.continuation
@@ -30,6 +30,7 @@ final class DynamicToolProcess {
             throw DynamicToolError.invalid("The backend input pipe could not be configured.")
         }
         try process.run()
+        opening?.mark("Open.Spawned")
         let decoder = Mutex(DynamicToolLines())
         output.fileHandleForReading.readabilityHandler = { handle in
             do {
@@ -48,6 +49,7 @@ final class DynamicToolProcess {
                 buffer.count = count
                 let decoded = try decoder.withLock { try $0.append(buffer) }
                 for message in decoded {
+                    if let opening, case .snapshot = message { opening.mark("Open.SnapshotDecoded") }
                     if case .dropped = stream.continuation.yield(message) {
                         throw DynamicToolError.invalid("The backend sent updates faster than Tinycast could read them.")
                     }
@@ -59,7 +61,7 @@ final class DynamicToolProcess {
         }
     }
 
-    func send(_ request: DynamicToolEvent) throws {
+    func send(_ request: DynamicToolEvent, helloTrace: DynamicToolOpenTrace? = nil) throws {
         let bytes = try request.encoded()
         let writer = input.fileHandleForWriting
         let accepted = writes.count.withLock { count in
@@ -72,6 +74,7 @@ final class DynamicToolProcess {
             defer { writes.count.withLock { $0 -= 1 } }
             do {
                 try writer.write(contentsOf: bytes)
+                helloTrace?.mark("Open.HelloWritten")
             } catch {
                 continuation.finish(throwing: error)
             }

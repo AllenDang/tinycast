@@ -36,14 +36,14 @@ final class DynamicToolSession: Identifiable {
 
     init(tool: DynamicTool) { self.tool = tool }
 
-    func connect(argument: String? = nil) {
+    func connect(argument: String? = nil, opening: DynamicToolOpenTrace? = nil) {
         do {
             maskFiles = try? DynamicToolMaskFiles()
             let hello = try DynamicToolEvent.hello(argument: argument, imageMaskSourceDirectory: maskFiles?.sources.path)
-            let process = try DynamicToolProcess(tool: tool)
+            let process = try DynamicToolProcess(tool: tool, opening: opening)
             transport = process
             isConnected = true
-            try process.send(hello)
+            try process.send(hello, helloTrace: opening)
             deadline = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
                 if !Task.isCancelled { self?.disconnect(notice: "The tool did not send its snapshot within five seconds.") }
@@ -53,7 +53,7 @@ final class DynamicToolSession: Identifiable {
                 do {
                     for try await message in messages {
                         guard !Task.isCancelled, let process, self?.transport === process else { return }
-                        try self?.receive(message)
+                        try self?.receive(message, opening: opening)
                     }
                     if let process, self?.transport === process { self?.disconnect(notice: "The tool exited.") }
                 } catch {
@@ -65,7 +65,7 @@ final class DynamicToolSession: Identifiable {
         }
     }
 
-    func receive(_ message: DynamicToolMessage) throws {
+    func receive(_ message: DynamicToolMessage, opening: DynamicToolOpenTrace? = nil) throws {
         let previousDialogID = state.dialog?.id
         let transaction: String? = switch message {
         case .transaction(let id, _, _, _), .malformedTransaction(let id, _): id
@@ -85,6 +85,7 @@ final class DynamicToolSession: Identifiable {
         dialogDidUpdate(previousID: previousDialogID)
         prepareMask()
         render.publish(state)
+        if let opening, case .snapshot = message { opening.mark("Open.SnapshotPublished") }
         deadline?.cancel()
         deadline = nil
         try transport?.send(.init(type: .committed, revision: state.revision,

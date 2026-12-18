@@ -165,6 +165,7 @@
 		AD98F015439106F0E9D32015 /* RightClick.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7EFE2C8A212D6979C43E9F7 /* RightClick.swift */; };
 		ADE29D44A9504AC24FC17E72 /* CalcDateTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38A97022BE0F95B5D19F0C26 /* CalcDateTime.swift */; };
 		ADEA132DC1F04DA82BE37725 /* DynamicToolMaskCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5536B2032A9C076FB2ABF0 /* DynamicToolMaskCanvas.swift */; };
+		AE4A8774378E1700D3B4C500 /* DynamicToolOpenTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDBB5B63F64D96DA76CC98BE /* DynamicToolOpenTrace.swift */; };
 		AF04BEDD1792ACA87B06E32B /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2D338508CADBD5072534038E /* MarkdownUI */; };
 		B105DF84736DA37543A1B4A4 /* ClipboardList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5813C6BEF92E3ABA83F587 /* ClipboardList.swift */; };
 		B2404EBFB52B8199DC2536F6 /* HotKeyBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85B00A698366E83C7352BC1E /* HotKeyBinding.swift */; };
@@ -447,6 +448,7 @@
 		E9D41B9E6F2C617D28C83AFF /* ShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorder.swift; sourceTree = "<group>"; };
 		EB76FDBFE1E306C2A5B1A29B /* Memo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Memo.swift; sourceTree = "<group>"; };
 		ED47A7BAA5E1A31CD5A09EA3 /* DynamicToolProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicToolProtocol.swift; sourceTree = "<group>"; };
+		EDBB5B63F64D96DA76CC98BE /* DynamicToolOpenTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicToolOpenTrace.swift; sourceTree = "<group>"; };
 		F57FD990E65B302DA8D89C3D /* DynamicToolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicToolView.swift; sourceTree = "<group>"; };
 		F77FF4F18AAA5D514A674878 /* CalcParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcParser.swift; sourceTree = "<group>"; };
 		F7EFE2C8A212D6979C43E9F7 /* RightClick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightClick.swift; sourceTree = "<group>"; };
@@ -824,6 +826,7 @@
 				7B532C6F62E26813FE10B11D /* DynamicToolImageFileLoader.swift */,
 				C33578A126C1E13CFC078A02 /* DynamicToolMaskFiles.swift */,
 				BC92A97BA3945A6E9531A93E /* DynamicToolMaskSession.swift */,
+				EDBB5B63F64D96DA76CC98BE /* DynamicToolOpenTrace.swift */,
 				A81C0EC0545E0E877ACE19A4 /* DynamicToolProcess.swift */,
 				0B5E6D9D1FE238FBB8D0B613 /* DynamicToolRenderState.swift */,
 				B39311E55BF9E447C4D500E6 /* DynamicToolScanner.swift */,
@@ -1478,6 +1481,7 @@
 				B4AE98CA9AC74189258653ED /* DynamicToolMaskInput.swift in Sources */,
 				8BE0FCE46606EAE4068D67DA /* DynamicToolMaskSession.swift in Sources */,
 				890298BC12D77249DE3867EA /* DynamicToolMaskToolbar.swift in Sources */,
+				AE4A8774378E1700D3B4C500 /* DynamicToolOpenTrace.swift in Sources */,
 				29FF0ADADFCFD5B771B82AA7 /* DynamicToolProcess.swift in Sources */,
 				12660A27F97521A783D9660C /* DynamicToolProtocol.swift in Sources */,
 				66931617C2B4438FB7B5B77B /* DynamicToolRenderProbe.swift in Sources */,

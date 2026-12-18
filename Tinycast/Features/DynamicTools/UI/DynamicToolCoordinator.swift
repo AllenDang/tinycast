@@ -61,8 +61,11 @@ final class DynamicToolCoordinator {
 
     func launch(id: String, argument: String? = nil) {
         guard let tool = tools.first(where: { $0.id == id }) else { return }
+        let opening = DynamicToolOpenTrace()
+        opening?.mark("Open.Dispatch")
         if argument == nil, let session = sessions.first(where: { $0.tool.id == id && $0.isConnected }) {
             show(session)
+            opening?.mark("Open.Reused")
             return
         }
         palette.hidePalette(restoreFocus: false)
@@ -70,8 +73,10 @@ final class DynamicToolCoordinator {
             do {
                 let scanner = scanner
                 let verified = try await Task.detached { try scanner.verify(tool) }.value
+                opening?.mark("Open.Verified")
                 if argument == nil, let session = sessions.first(where: { $0.tool.id == id && $0.isConnected }) {
                     show(session)
+                    opening?.mark("Open.Reused")
                     return
                 }
                 guard sessions.filter(\.isConnected).count < 4 else {
@@ -83,8 +88,10 @@ final class DynamicToolCoordinator {
                 let session = DynamicToolSession(tool: verified)
                 sessions.insert(session, at: 0)
                 show(session)
-                session.connect(argument: argument)
+                opening?.mark("Open.WindowOrdered")
+                session.connect(argument: argument, opening: opening)
             } catch {
+                opening?.mark("Open.Rejected")
                 _ = await presentation.reportFailure("Could Not Run Tool", error.localizedDescription,
                     DynamicToolManifest.symbol, nil)
             }
