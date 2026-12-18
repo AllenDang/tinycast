@@ -152,6 +152,7 @@ The offscreen AppKit layout check measures the actual SwiftUI thumbnail in a wid
 ```sh
 swiftc -swift-version 6 Tinycast/Features/DynamicTools/UI/{DynamicToolImage,DynamicToolDrag,DynamicToolStack,DynamicToolComposition,DynamicToolRenderProbe}.swift \
     Tinycast/Features/DynamicTools/Model/*.swift \
+    Tinycast/Features/DynamicTools/Service/{DynamicToolImageFileLoader,DynamicToolMaskFiles}.swift \
     Tinycast/DesignSystem/{Theme,SymbolImage}.swift Tools/dynamic-tool-image-layout-test.swift -o /tmp/dynamic-tool-image-layout-test
 /tmp/dynamic-tool-image-layout-test
 ```
@@ -167,8 +168,10 @@ swiftc -swift-version 6 "$src"/Model/*.swift \
 /tmp/tinycast-composer-layout-test /tmp/tinycast-flow-preview.png
 ```
 
-The v3 static transaction probe hosts the actual `DynamicToolView` without a backend. Build Debug
-first and set `products` to its `Build/Products/Debug` directory:
+The v3 static transaction probe hosts the actual `DynamicToolView` without an external backend.
+It also runs a local fixture that replaces two progress nodes in place with staged synthetic PNGs
+and checks the committed replies, decode counts, and rendered pixels. Build Debug first and set
+`products` to its `Build/Products/Debug` directory:
 
 ```sh
 src=Tinycast/Features/DynamicTools
@@ -178,7 +181,7 @@ swiftc -swift-version 6 -I "$products" "$products"/{MarkdownUI,NetworkImage,cmar
     Tinycast/DesignSystem/{Theme,SymbolImage,VisualEffectView}.swift Tinycast/Platform/{NotificationToken,CursorScreen}.swift \
     Tinycast/Windows/{AuxWindowController,AuxWindowPlacement}.swift \
     Tools/dynamic-tool-transaction-layout-test.swift -o /tmp/tinycast-v3-layout-test
-/tmp/tinycast-v3-layout-test /tmp/tinycast-v3-preview.png
+/tmp/tinycast-v3-layout-test /tmp/tinycast-v3-preview.png /tmp/tinycast-v3-file-cards.png
 ```
 
 The counters distinguish SwiftUI body evaluation, layout measurement/placement, and explicit image

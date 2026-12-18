@@ -69,10 +69,138 @@ struct DynamicToolTransactionLayoutTest {
         precondition(finished["prompt"]?[.body] == after["prompt"]?[.body])
         print("Card transaction:")
         report(after, finished, ids: ["prompt", "refs", "result", "card", "done"])
-        if let path = CommandLine.arguments.dropFirst().first,
-            let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        if let path = CommandLine.arguments.dropFirst().first {
+            try capture(host).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        }
+        try await verifyFileCards(preview: CommandLine.arguments.dropFirst(2).first)
+    }
+
+    @MainActor
+    private static func verifyFileCards(preview: String?) async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let executable = directory.appendingPathComponent("run")
+        try """
+        #!/bin/sh
+        IFS= read -r hello || exit 1
+        printf '%s\\n' "$hello" > hello.pending
+        /bin/mv hello.pending hello
+        /bin/cat snapshot
+        IFS= read -r event || exit 1
+        printf '%s\\n' "$event" >> events
+        until [ -f finish ]; do /bin/sleep 0.02; done
+        /bin/cat finish
+        while IFS= read -r event; do printf '%s\\n' "$event" >> events; done
+        """.write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        let ids = ["left", "right"]
+        let cards = ids.map { id in
+            """
+            {"id":"\(id)-card","type":"stack","width":216,"height":216,"layers":[{"id":"\(id)"}],"layout":{"surface":"bordered"}},
+            {"id":"\(id)","type":"progress"}
+            """
+        }.joined(separator: ",")
+        let snapshot = """
+        {"type":"snapshot","version":3,"components":[
+          {"id":"results","type":"flow","children":["left-card","right-card"]}, \(cards)
+        ]}
+        """
+        try writeLine(snapshot, to: directory.appendingPathComponent("snapshot"))
+
+        let manifest = DynamicToolManifest(version: 3, id: "file-cards", name: "File Cards", keyword: "file-cards", entry: "run")
+        let session = DynamicToolSession(tool: .init(manifest: manifest, installation: directory,
+            directory: directory, executable: executable))
+        let counts = Mutex<Counts>([:])
+        let probe = DynamicToolRenderProbe { id, phase in counts.withLock { $0[id, default: [:]][phase, default: 0] += 1 } }
+        let host = NSHostingView(rootView: DynamicToolView(session: session).environment(\.dynamicToolRenderProbe, probe))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 270), styleMask: .borderless,
+            backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        host.sizingOptions = []
+        window.contentView = host
+        defer { withExtendedLifetime(window) {} }
+        session.connect()
+        defer { session.disconnect() }
+        let hello = directory.appendingPathComponent("hello")
+        try await wait { session.state.revision == 1 && FileManager.default.fileExists(atPath: hello.path) }
+        let event = try JSONSerialization.jsonObject(with: Data(contentsOf: hello)) as! [String: Any]
+        let staging = URL(fileURLWithPath: event["imageMaskSourceDirectory"] as! String, isDirectory: true)
+        try await settle(host)
+        precondition(ids.allSatisfy { session.render.node($0)?.component?.type == .progress })
+        precondition(paintedCards(capture(host)) == [false, false])
+
+        let operations = try ids.enumerated().map { index, id in
+            let url = staging.appendingPathComponent("\(id).png")
+            let color = index == 0 ? CGColor(red: 1, green: 0, blue: 1, alpha: 1) : CGColor(red: 0, green: 1, blue: 1, alpha: 1)
+            try makeBitmap(edge: 432, color: color).write(to: url)
+            let path = String(decoding: try JSONEncoder().encode(url.path), as: UTF8.self)
+            return """
+            {"op":"put","node":{"id":"\(id)","type":"image","imageSource":{"id":"\(id)-png","path":\(path)},"imageHeight":216,"activateOnClick":true,"draggable":true,"layout":{"maxWidth":216}}},
+            {"op":"put","node":{"id":"\(id)-badge","type":"label","label":"完成","badge":"success"}},
+            {"op":"set","id":"\(id)-card","fields":{"layers":[{"id":"\(id)","anchor":"fill"},{"id":"\(id)-badge","anchor":"topLeading"}]}}
+            """
+        }.joined(separator: ",")
+        let finish = """
+        {"type":"transaction","id":"finish-file-cards","baseRevision":1,"operations":[\(operations)]}
+        """
+        try writeLine(finish, to: directory.appendingPathComponent("finish"))
+        try await wait { session.state.revision == 2 }
+        precondition(ids.allSatisfy { session.render.node($0)?.component?.type == .image })
+        let events = directory.appendingPathComponent("events")
+        try await wait { (try? String(contentsOf: events, encoding: .utf8))?.contains("finish-file-cards") == true }
+        let replies = try String(contentsOf: events, encoding: .utf8).split(separator: "\n").map {
+            try JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any]
+        }
+        precondition(replies.compactMap { $0["type"] as? String } == ["committed", "committed"])
+        var bitmap = capture(host)
+        for _ in 0..<100 {
+            if paintedCards(bitmap) == [true, true] { break }
+            try await Task.sleep(for: .milliseconds(20))
+            bitmap = capture(host)
+        }
+        if let preview {
+            try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: preview))
+        }
+        let decodes = counts.withLock { counts in ids.map { counts[$0]?[.decode] ?? 0 } }
+        let painted = paintedCards(bitmap)
+        precondition(decodes == [1, 1] && painted == [true, true],
+            "Committed 216pt file cards: decode attempts \(decodes), bitmap visible \(painted)")
+        print("File-card transaction committed; both staged 432px PNGs decoded once and painted.")
+    }
+
+    private static func writeLine(_ text: String, to url: URL) throws {
+        let line = text.replacingOccurrences(of: "\n", with: " ") + "\n"
+        try line.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    @MainActor
+    private static func wait(_ condition: () -> Bool) async throws {
+        for _ in 0..<100 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw CocoaError(.fileReadUnknown)
+    }
+
+    @MainActor
+    private static func capture(_ host: NSView) -> NSBitmapImageRep {
+        host.layoutSubtreeIfNeeded()
+        let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return bitmap
+    }
+
+    private static func paintedCards(_ bitmap: NSBitmapImageRep) -> [Bool] {
+        let scale = CGFloat(bitmap.pixelsWide) / bitmap.size.width
+        return [128, 352].enumerated().map { index, center in
+            [-80, 0, 80].allSatisfy { offset in
+                guard let color = bitmap.colorAt(x: Int(CGFloat(center + offset) * scale), y: bitmap.pixelsHigh / 2)?
+                    .usingColorSpace(.deviceRGB) else { return false }
+                return color.blueComponent > 0.85 && (index == 0
+                    ? color.redComponent > 0.85 && color.greenComponent < 0.4
+                    : color.greenComponent > 0.85 && color.redComponent < 0.4)
+            }
         }
     }
 
@@ -98,11 +226,12 @@ struct DynamicToolTransactionLayoutTest {
         }
     }
 
-    private static func makeBitmap() -> Data {
-        let context = CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 0,
+    private static func makeBitmap(edge: Int = 32,
+        color: CGColor = CGColor(red: 0.24, green: 0.68, blue: 0.76, alpha: 1)) -> Data {
+        let context = CGContext(data: nil, width: edge, height: edge, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        context.setFillColor(CGColor(red: 0.24, green: 0.68, blue: 0.76, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+        context.setFillColor(color)
+        context.fill(CGRect(x: 0, y: 0, width: edge, height: edge))
         return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
     }
 }

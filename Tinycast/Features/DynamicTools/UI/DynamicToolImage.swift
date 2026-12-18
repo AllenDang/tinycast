@@ -44,16 +44,23 @@ struct DynamicToolImage: View {
 
     var body: some View {
         let key = file.map { ImageKey.file($0.source, fitsViewport ? nil : $0.pixels) } ?? .inline(bytes)
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            if let label { Text(label).font(Theme.Typography.sectionHeader) }
-            if fitsViewport {
+        if fitsViewport {
+            imageColumn {
                 GeometryReader { geometry in
                     adaptiveImage(key, viewport: geometry.size)
                 }
-            } else {
-                imageArea(key, viewport: viewport)
-                    .task(id: key) { await loadInitial(key, pixels: file?.pixels ?? 0) }
             }
+        } else {
+            // The image area may have no child until decoding completes.
+            imageColumn { imageArea(key, viewport: viewport) }
+                .task(id: key) { await loadInitial(key, pixels: file?.pixels ?? 0) }
+        }
+    }
+
+    private func imageColumn(@ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            if let label { Text(label).font(Theme.Typography.sectionHeader) }
+            content()
         }
     }
 
