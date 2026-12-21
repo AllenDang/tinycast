@@ -193,6 +193,27 @@ final class LauncherUITests: XCTestCase {
         XCTAssertTrue(bottom.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
+    func testDynamicToolCommandQClosesOnlyTheTool() {
+        let title = "Ask (Offline Demo)"
+        let settings = app.windows["Settings"]
+        let open = settings.buttons["Open " + title]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.click()
+        let tool = app.windows[title]
+        let question = tool.textFields["tool-input-question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8))
+        question.click()
+
+        tool.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(tool.waitForNonExistence(timeout: 5))
+        XCTAssertNotEqual(app.state, .notRunning)
+        XCTAssertTrue(open.isHittable)
+        XCTAssertTrue(settings.buttons["Show " + title].waitForNonExistence(timeout: 5))
+
+        settings.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+    }
+
     func testDynamicToolPinSurvivesClosingAndReopening() {
         let title = "Ask (Offline Demo)"
         let settings = app.windows["Settings"]

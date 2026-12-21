@@ -104,6 +104,7 @@ final class DynamicToolCoordinator {
         windows.show(
             id: windowID(session), title: session.tool.manifest.name,
             size: Theme.Size.dynamicToolWindow, resizable: true, restorationID: session.tool.id,
+            closesOnCommandQ: true,
             onClose: { [weak self, weak session] in
                 guard let session else { return }
                 self?.closeSession(session)

@@ -4,12 +4,17 @@ import SwiftUI
 @MainActor
 final class AuxWindowController: NSObject, NSWindowDelegate {
     private var windows: [String: AuxWindow] = [:]
+    private var closeShortcutMonitor: Any?
+    private var handledCommandQ = false
+
+    isolated deinit { if let closeShortcutMonitor { NSEvent.removeMonitor(closeShortcutMonitor) } }
 
     /// Returns `true` when a new window was created, `false` when an existing one was re-raised.
     @discardableResult
     func show<Content: View>(
         id: String, title: String, size: CGSize, seamlessTitleBar: Bool = false, resizable: Bool = false,
-        restorationID: String? = nil, onClose: (() -> Void)? = nil, @ViewBuilder content: () -> Content
+        restorationID: String? = nil, closesOnCommandQ: Bool = false,
+        onClose: (() -> Void)? = nil, @ViewBuilder content: () -> Content
     ) -> Bool {
         let window: AuxWindow
         let isNew: Bool
@@ -40,6 +45,8 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
             window.delegate = self
             window.center()
             window.restorationID = restorationID
+            window.closesOnCommandQ = closesOnCommandQ
+            if closesOnCommandQ { installCloseShortcutMonitor() }
             window.onClose = onClose
             if let restorationID { restore(window, id: restorationID) }
             windows[id] = window
@@ -81,6 +88,31 @@ final class AuxWindowController: NSObject, NSWindowDelegate {
 
     func windowWillEnterFullScreen(_ notification: Notification) {
         if let window = notification.object as? AuxWindow { savePlacement(window) }
+    }
+
+    private func installCloseShortcutMonitor() {
+        guard closeShortcutMonitor == nil else { return }
+        closeShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let handled = MainActor.assumeIsolated { self?.closeWindowForCommandQ(event) == true }
+            return handled ? nil : event
+        }
+    }
+
+    private func closeWindowForCommandQ(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+            event.charactersIgnoringModifiers?.lowercased() == "q" else { return false }
+        if event.isARepeat { return handledCommandQ }
+        handledCommandQ = false
+        var focusedWindow = NSApp.keyWindow
+        while let window = focusedWindow {
+            if let owner = window as? AuxWindow, owner.closesOnCommandQ {
+                handledCommandQ = true
+                owner.close()
+                return true
+            }
+            focusedWindow = window.sheetParent ?? window.parent
+        }
+        return false
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -137,6 +169,7 @@ private extension NSScreen {
 final class AuxWindow: NSWindow {
     weak var modalChild: NSWindow?
     var restorationID: String?
+    var closesOnCommandQ = false
     var onClose: (() -> Void)?
     private var onPinChange: ((Bool) -> Void)?
 
