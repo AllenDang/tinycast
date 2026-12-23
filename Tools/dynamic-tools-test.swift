@@ -9,6 +9,7 @@ struct DynamicToolsTest {
     static func main() throws {
         try wire()
         try transactions()
+        try multilineSubmission()
         try resizableDialog()
         try boundsAndPermissions()
         try checkLayout()
@@ -118,6 +119,29 @@ struct DynamicToolsTest {
         precondition(state.inputs["prompt"] == .text(""))
         try state.apply(txn(4, "", presentation: "{}"))
         precondition(state.dialog == nil && state.structureRevision == 3)
+    }
+
+    static func multilineSubmission() throws {
+        var state = DynamicToolViewState()
+        try state.apply(decode(#"""
+            {"type":"snapshot","version":3,"components":[
+              {"id":"draft","type":"multiline","label":"Draft","submitOnEnter":true},
+              {"id":"notes","type":"multiline","label":"Notes"}
+            ]}
+            """#))
+        precondition(state.edit(.text("first\nsecond"), id: "draft"))
+        let submitted = state.activationEvent(component: "draft")
+        precondition(submitted?.type == .activate && submitted?.source == "draft" && submitted?.revision == 1)
+        precondition(submitted?.values?["draft"] == .text("first\nsecond"))
+        precondition(state.activationEvent(component: "notes") == nil)
+        try state.apply(txn(1, #"{"op":"set","id":"draft","fields":{"disabled":true}}"#))
+        precondition(state.activationEvent(component: "draft") == nil)
+        try state.apply(txn(2, #"{"op":"set","id":"draft","fields":{"disabled":false,"submitOnEnter":false}}"#))
+        precondition(state.activationEvent(component: "draft") == nil)
+        try state.apply(txn(3, #"{"op":"set","id":"draft","fields":{"submitOnEnter":true}}"#))
+        precondition(state.activationEvent(component: "draft")?.values?["draft"] == .text("first\nsecond"))
+        let invalid = try txn(4, #"{"op":"put","node":{"id":"field","type":"text","label":"Field","submitOnEnter":true}}"#)
+        precondition((try? state.apply(invalid)) == nil)
     }
 
     static func resizableDialog() throws {

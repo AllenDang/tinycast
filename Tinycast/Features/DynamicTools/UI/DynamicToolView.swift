@@ -388,17 +388,18 @@ private struct DynamicToolElement: View {
 
     private func textField(_ component: DynamicToolComponent) -> some View {
         let label = component.label ?? "Input"
+        let submit: (() -> Void)? = component.submitOnEnter == true && component.disabled != true
+            ? { session.send(component: id) } : nil
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             if component.showLabel != false {
                 Text(label).font(Theme.Typography.sectionHeader)
             }
             Group {
                 if let height = component.editorHeight {
-                    DynamicToolTextEditor(label: label, text: textInput, height: CGFloat(height))
+                    DynamicToolTextEditor(label: label, text: textInput, height: CGFloat(height), submit: submit)
                 } else {
-                    TextField(label, text: textInput, axis: component.type == .multiline ? .vertical : .horizontal)
-                        .lineLimit(component.type == .multiline ? 3...8 : 1...1)
-                        .textFieldStyle(.roundedBorder)
+                    DynamicToolTextField(label: label, text: textInput, multiline: component.type == .multiline,
+                        submit: submit)
                 }
             }
             .accessibilityIdentifier("tool-input-" + id)

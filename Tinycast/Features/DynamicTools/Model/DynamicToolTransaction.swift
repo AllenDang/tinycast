@@ -86,7 +86,7 @@ struct DynamicToolOperation: Decodable, Sendable {
         "pickerStyle", "labelPlacement", "buttonStyle", "min", "max", "children", "width", "height", "layers",
         "notifyOnChange", "emptyText", "hasMore", "gridColumns", "dropTarget", "tableHeaders", "metadata", "image",
         "imageSource", "imageHeight", "activateOnClick", "draggable", "accessoryAction", "hoverLabel", "layout",
-        "selection", "filePickerStyle", "maskSource", "canvasHeight", "editorHeight"
+        "selection", "filePickerStyle", "maskSource", "canvasHeight", "editorHeight", "submitOnEnter"
     ]
 }
 

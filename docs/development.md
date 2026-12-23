@@ -168,6 +168,15 @@ swiftc -swift-version 6 "$src"/Model/*.swift \
 /tmp/tinycast-composer-layout-test /tmp/tinycast-flow-preview.png
 ```
 
+To exercise Return, Shift+Return, key repeat, and marked text in both native multiline controls, run
+the app-local keyboard fixture (no backend, global input injection, or Accessibility access):
+
+```sh
+swiftc -swift-version 6 Tinycast/Features/DynamicTools/UI/DynamicToolTextEditor.swift \
+    Tinycast/DesignSystem/Theme.swift Tools/dynamic-tool-return-test.swift -o /tmp/tinycast-return-test
+/tmp/tinycast-return-test
+```
+
 The v3 static transaction probe hosts the actual `DynamicToolView` without an external backend.
 It also runs a local fixture that replaces two progress nodes in place with staged synthetic PNGs
 and checks the committed replies, decode counts, and rendered pixels. Build Debug first and set

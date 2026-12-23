@@ -144,6 +144,7 @@ struct DynamicToolComponent: Codable, Equatable, Identifiable, Sendable {
     var maskSource: DynamicToolMaskSource?
     var canvasHeight: Int?
     var editorHeight: Int?
+    var submitOnEnter: Bool?
 
     static let maximumImageBytes = 40 * 1024
     private static let editorHeightRange = 64...320
@@ -154,7 +155,9 @@ struct DynamicToolComponent: Codable, Equatable, Identifiable, Sendable {
     var isDiscreteInput: Bool { type == .toggle || type == .picker || type == .stepper || type == .date || isHostInput }
     var isInput: Bool { isTextInput || isDiscreteInput }
     var isCollection: Bool { type == .list || type == .grid || type == .table }
-    var isActivatable: Bool { type == .button || (type == .image && activateOnClick == true) }
+    var isActivatable: Bool {
+        type == .button || (type == .image && activateOnClick == true) || (type == .multiline && submitOnEnter == true)
+    }
     var hasImage: Bool { image != nil || imageSource != nil }
     var isInteractive: Bool { isInput || isActivatable || isCollection || draggable == true || accessoryAction != nil }
     var childIDs: [String] { layers?.map(\.id) ?? children ?? [] }
@@ -220,6 +223,7 @@ struct DynamicToolComponent: Codable, Equatable, Identifiable, Sendable {
             (type == .imageMask) == (maskSource != nil), maskSource?.isValid ?? true,
             canvasHeight.map({ type == .imageMask && (120...640).contains($0) }) ?? true,
             editorHeight.map({ type == .multiline && Self.editorHeightRange.contains($0) }) ?? true,
+            submitOnEnter == nil || type == .multiline,
             notifyOnChange == nil || isDiscreteInput || type == .multiline,
             type != .date || value != nil,
             validBounds, layout.map({ $0.isValid(for: type) }) ?? true,

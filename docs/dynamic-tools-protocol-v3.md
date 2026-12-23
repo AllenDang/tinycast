@@ -30,7 +30,7 @@
 
 | `type` | 字段 | 交互 |
 | --- | --- | --- |
-| `text`、`multiline` | `label`，可选字符串 `value`、`disabled`、`showLabel`；`multiline` 另支持 `editorHeight`（64–320 点） | 草稿随下次操作发送，不逐键发送 |
+| `text`、`multiline` | `label`，可选字符串 `value`、`disabled`、`showLabel`；`multiline` 另支持 `editorHeight`（64–320 点）和 `submitOnEnter` | 默认草稿随下次操作发送，不逐键发送 |
 | `search` | `label`，可选字符串 `value`、`disabled` | 用户停止输入约 200ms 后发出 `change`；后端过滤并更新结果 |
 | `password` | `label`，可选字符串 `value`、`disabled` | 掩码输入，只随 `activate` 发送，不进入搜索、选择、分页或变更消息 |
 | `date` | `label`，必填 `value`（公历 `YYYY-MM-DD`，无时间和时区），可选 `notifyOnChange`、`disabled` | 原生日期输入；可发送 `change` |
@@ -74,6 +74,9 @@
 对 `text` 和 `multiline`，在组件声明 中设置 `showLabel: false` 可隐藏输入框上方的标题；
 必填的 `label` 仍用作辅助功能名称，并在输入为空时显示为占位提示（包括设置了 `editorHeight` 的 `multiline`）。
 省略 `showLabel` 时继续显示标题。
+
+`multiline` 可用 `submitOnEnter: true` 启用回车提交：`activate` 的 `source` 为输入框 ID，`values` 包含当前草稿。
+Shift+Enter 换行，确认输入法候选或长按回车的重复事件不会发送 `activate`。默认保持原生编辑行为。
 
 `multiline` 可在组件声明 中用 `notifyOnChange: true` 启用 200 ms 防抖的
 `change`；换视图后丢弃待发事件。菜单式 `picker` 和 `stepper` 可用
