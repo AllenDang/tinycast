@@ -92,6 +92,10 @@ final class DynamicToolSession: Identifiable {
             structureRevision: state.structureRevision, transaction: transaction))
     }
 
+    func takeInitialFocus(for id: String) -> Bool {
+        isConnected && state.takeInitialFocus(for: id)
+    }
+
     func edit(_ value: DynamicToolValue, id: String) {
         guard canInteract(id), let component = state.component(id: id), state.edit(value, id: id) else { return }
         let node = render.node(id)

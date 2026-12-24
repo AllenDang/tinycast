@@ -16,11 +16,13 @@ Install it in **Settings → Dynamic Tools → Open Folder**, then **Reload**. T
 
 Only protocol v3 is supported. There is no capability negotiation, old-version parser, or fallback. Read `hello` from stdin and require `version:3`. It may carry an `argument` (one string, at most 8 KiB), and an `imageMaskSourceDirectory` if private staging is available. Without that directory, do not use path-backed images or an `imageMask`; inline `image` still works. Each direction uses UTF-8 JSONL, with a hard **64 KiB per line** (excluding newline). Flush each line and use stderr for diagnostics.
 
-Send exactly one `snapshot` within five seconds. Canonical envelope order: `type, version, presentation?, components`. Optional `presentation` is `followBottom?, footer?, bodyAlignment?, dialog?`. The initial committed `revision` and `structureRevision` are both 1. For example:
+Send exactly one `snapshot` within five seconds. Canonical envelope order: `type, version, presentation?, components`. Optional `presentation` is `followBottom?, footer?, bodyAlignment?, dialog?, initialFocus?`. The initial committed `revision` and `structureRevision` are both 1. For example:
 
 ```jsonl
-{"type":"snapshot","version":3,"components":[{"id":"refs","type":"flow","label":"References (0)","children":["empty","clear"],"dropTarget":"imagesAndItems"},{"id":"empty","type":"label","label":"No images"},{"id":"clear","type":"button","label":"Clear","disabled":true},{"id":"prompt","type":"multiline","label":"Prompt","editorHeight":140},{"id":"tasks","type":"flow","children":["card"]},{"id":"card","type":"stack","width":144,"height":96,"layers":[{"id":"busy"}]},{"id":"busy","type":"progress","label":"Working"}]}
+{"type":"snapshot","version":3,"presentation":{"initialFocus":"prompt"},"components":[{"id":"refs","type":"flow","label":"References (0)","children":["empty","clear"],"dropTarget":"imagesAndItems"},{"id":"empty","type":"label","label":"No images"},{"id":"clear","type":"button","label":"Clear","disabled":true},{"id":"prompt","type":"multiline","label":"Prompt","editorHeight":140},{"id":"tasks","type":"flow","children":["card"]},{"id":"card","type":"stack","width":144,"height":96,"layers":[{"id":"busy"}]},{"id":"busy","type":"progress","label":"Working"}]}
 ```
+
+`initialFocus` names one enabled `text`, `multiline`, `search`, or `password` input in the main window (body or footer). It is snapshot-only and cannot be combined with an initial dialog. The host applies it once when the input appears; transactions do not request focus again.
 
 After initialization, send only `transaction`. Canonical order: `type, id, baseRevision, operations?, presentation?`. `id` is a correlation ID with the same syntax as component IDs; use a new ID for each attempt. Provide 1–96 operations, an optional replacement `presentation`, or presentation alone. Omitted `presentation` leaves it untouched; when supplied it is a full descriptor, so `{}` restores defaults and closes a dialog.
 

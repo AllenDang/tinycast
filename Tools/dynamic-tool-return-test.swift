@@ -7,12 +7,12 @@ struct DynamicToolReturnTest {
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let window = FixtureWindow(contentRect: NSRect(x: 20, y: 20, width: 400, height: 76),
+        let window = FixtureWindow(contentRect: NSRect(x: 20, y: 20, width: 400, height: 120),
             styleMask: .borderless, backing: .buffered, defer: false)
         window.alphaValue = 0
         Task { @MainActor in
             for sized in [false, true] { await checkEditor(in: window, sized: sized) }
-            print("Native Return, Shift+Return, repeat, and marked-text checks passed.")
+            print("Initial focus, native Return, Shift+Return, repeat, and marked-text checks passed.")
             exit(0)
         }
         app.run()
@@ -25,13 +25,11 @@ struct DynamicToolReturnTest {
         window.orderFront(nil)
         defer { window.orderOut(nil) }
         try? await Task.sleep(for: .milliseconds(150))
-        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            NSApp.postEvent(NSEvent.mouseEvent(with: kind, location: NSPoint(x: 24, y: 50), modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 1, clickCount: 1, pressure: 0)!, atStart: false)
+        model.showEditor = true
+        try? await Task.sleep(for: .milliseconds(150))
+        guard let editor = window.firstResponder as? NSTextView else {
+            fatalError("Editor did not gain initial focus without clicking (sized: \(sized)).")
         }
-        try? await Task.sleep(for: .milliseconds(100))
-        guard let editor = window.firstResponder as? NSTextView else { fatalError("Editor did not focus (sized: \(sized)).") }
         editor.moveToEndOfDocument(nil)
         await press(in: window, flags: .shift)
         precondition(model.draft == "first\n" && model.submissions.isEmpty, "Shift+Return inserts a newline only.")
@@ -51,6 +49,9 @@ struct DynamicToolReturnTest {
         window.makeFirstResponder(nil)
         await press(in: window)
         precondition(model.submissions.count == 2, "Return outside an editor must not submit.")
+        model.editorIdentity += 1
+        try? await Task.sleep(for: .milliseconds(150))
+        precondition(window.firstResponder as? NSTextView == nil, "Remount must not reacquire initial focus.")
     }
 
     @MainActor
@@ -72,8 +73,17 @@ struct DynamicToolReturnTest {
     @Observable final class Model {
         var draft = "first"
         var submissions: [String] = []
+        var showEditor = false
+        var editorIdentity = 0
+        private var pendingFocus = true
 
         func submit() { submissions.append(draft) }
+
+        func requestInitialFocus() -> Bool {
+            guard pendingFocus else { return false }
+            pendingFocus = false
+            return true
+        }
     }
 
     private struct Fixture: View {
@@ -81,10 +91,22 @@ struct DynamicToolReturnTest {
         let sized: Bool
 
         var body: some View {
+            VStack {
+                if model.showEditor {
+                    editor.id(model.editorIdentity)
+                } else {
+                    Text("Waiting for the tool…")
+                }
+            }
+        }
+
+        @ViewBuilder private var editor: some View {
             if sized {
-                DynamicToolTextEditor(label: "Draft", text: $model.draft, height: 76, submit: model.submit)
+                DynamicToolTextEditor(label: "Draft", text: $model.draft, height: 76, submit: model.submit,
+                    requestInitialFocus: model.requestInitialFocus)
             } else {
-                DynamicToolTextField(label: "Draft", text: $model.draft, multiline: true, submit: model.submit)
+                DynamicToolTextField(label: "Draft", text: $model.draft, multiline: true, submit: model.submit,
+                    requestInitialFocus: model.requestInitialFocus)
             }
         }
     }

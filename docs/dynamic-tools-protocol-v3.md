@@ -8,6 +8,8 @@
 宿主发送 `hello`（`version:3`），可选 `argument` 及会话图片暂存目录 `imageMaskSourceDirectory`。
 工具在五秒内发送唯一一条 `snapshot`，字段为 `type, version, presentation?, components`。
 初始化确认的 `revision` 和 `structureRevision` 均为 1；后续只使用 `transaction`。
+`snapshot.presentation.initialFocus` 可指定一个已启用的 `text`、`multiline`、`search` 或 `password` 输入框（主窗口正文或底栏）。
+仅在输入框首次显示时生效，不能与初始子窗同时使用，也不能在事务中再次请求焦点。
 
 ```jsonl
 {"type":"snapshot","version":3,"components":[{"id":"refs","type":"flow","label":"参考图 (0)","children":["empty"]},{"id":"empty","type":"label","label":"还没有图片"}]}

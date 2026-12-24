@@ -17,8 +17,23 @@ struct DynamicToolViewState {
     private var presentation = DynamicToolPresentation()
     private var indices: [String: Int] = [:]
     private var maskDraft: (id: String, source: DynamicToolMaskSource, value: DynamicToolValue)?
+    private var initialFocus: String?
 
     func component(id: String) -> DynamicToolComponent? { indices[id].map { components[$0] } }
+
+    mutating func takeInitialFocus(for id: String) -> Bool {
+        guard initialFocus == id else { return false }
+        initialFocus = nil
+        return true
+    }
+
+    private func canInitiallyFocus(_ id: String) -> Bool {
+        guard dialog == nil, let component = component(id: id), component.disabled != true else { return false }
+        switch component.type {
+        case .text, .multiline, .search, .password: return true
+        default: return false
+        }
+    }
 
     mutating func edit(_ value: DynamicToolValue, id: String) -> Bool {
         guard let component = component(id: id), component.type != .imageMask, component.disabled != true,
@@ -104,11 +119,20 @@ struct DynamicToolViewState {
         case .snapshot(let components, let presentation):
             guard revision == nil else { throw DynamicToolError.invalid("The v3 snapshot is initialization only.") }
             try candidate.replaceGraph(components, presentation: presentation, valueWrites: [], permitsPath: permitsPath)
+            if let id = presentation.initialFocus {
+                guard candidate.canInitiallyFocus(id) else {
+                    throw DynamicToolError.invalid("Initial focus requires an enabled text input and no open dialog.")
+                }
+                candidate.initialFocus = id
+            }
             candidate.revision = 1
             candidate.structureRevision = 1
         case .transaction(_, let base, let operations, let presentation):
             guard let revision, base == revision, revision < Int.max else {
                 throw DynamicToolError.invalid("Transaction baseRevision does not match the current revision.")
+            }
+            guard presentation?.initialFocus == nil else {
+                throw DynamicToolError.invalid("Initial focus can only be specified in a snapshot.")
             }
             guard operations.count <= 96, !operations.isEmpty || presentation != nil else {
                 throw DynamicToolError.invalid("Expected up to 96 operations or a replacement presentation.")
@@ -116,6 +140,7 @@ struct DynamicToolViewState {
             let (nodes, writes) = try applyOperations(operations)
             try candidate.replaceGraph(nodes, presentation: presentation ?? self.presentation,
                 valueWrites: writes, permitsPath: permitsPath)
+            if let id = initialFocus, !candidate.canInitiallyFocus(id) { candidate.initialFocus = nil }
             candidate.revision = revision + 1
             if !hasSameStructure(as: candidate) { candidate.structureRevision = (structureRevision ?? 0) + 1 }
         }

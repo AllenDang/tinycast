@@ -1,14 +1,16 @@
 # Tinycast Dynamic Tools v3: one canonical backend-to-host JSON line.
 # A grammar cannot know a target's kind, the active revision or the layout graph.
 root ::= ws (snapshot | transaction) ws ("\r"? "\n")?
-snapshot ::= "{" ws kind "\"snapshot\"" comma "\"version\"" colon "3" (comma presentation-field)? comma "\"components\"" colon "[" ws component (comma component){0,95} ws "]" ws "}"
+snapshot ::= "{" ws kind "\"snapshot\"" comma "\"version\"" colon "3" (comma snapshot-presentation)? comma "\"components\"" colon "[" ws component (comma component){0,95} ws "]" ws "}"
 transaction ::= "{" ws kind "\"transaction\"" comma id-field comma "\"baseRevision\"" colon revision (comma operations (comma presentation-field)? | comma presentation-field) ws "}"
+snapshot-presentation ::= "\"presentation\"" colon "{" ws (presentation (comma initial-focus)? | initial-focus)? ws "}"
 presentation-field ::= "\"presentation\"" colon "{" ws presentation? ws "}"
 presentation ::= follow-bottom (comma footer-field)? (comma body-alignment)? (comma dialog-field)? | footer-field (comma body-alignment)? (comma dialog-field)? | body-alignment (comma dialog-field)? | dialog-field
 follow-bottom ::= "\"followBottom\"" colon bool
 footer-field ::= "\"footer\"" colon id
 body-alignment ::= "\"bodyAlignment\"" colon "\"center\""
 dialog-field ::= "\"dialog\"" colon dialog
+initial-focus ::= "\"initialFocus\"" colon id
 operations ::= "\"operations\"" colon "[" ws operation (comma operation){0,95} ws "]"
 operation ::= "{" ws "\"op\"" colon (put | set-fields | remove | append) ws "}"
 put ::= "\"put\"" comma "\"node\"" colon component

@@ -1,11 +1,21 @@
 import AppKit
 import SwiftUI
 
+extension View {
+    func dynamicToolInitialFocus(_ focus: FocusState<Bool>.Binding, request: (() -> Bool)?) -> some View {
+        task {
+            guard !Task.isCancelled, request?() == true else { return }
+            focus.wrappedValue = true
+        }
+    }
+}
+
 struct DynamicToolTextField: View {
     let label: String
     @Binding var text: String
     let multiline: Bool
     let submit: (() -> Void)?
+    var requestInitialFocus: (() -> Bool)?
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -13,6 +23,7 @@ struct DynamicToolTextField: View {
             .lineLimit(multiline ? 3...8 : 1...1)
             .textFieldStyle(.roundedBorder)
             .focused($isFocused)
+            .dynamicToolInitialFocus($isFocused, request: requestInitialFocus)
             .background {
                 if let submit {
                     DynamicToolReturnAction(isFocused: { isFocused }, submit: submit)
@@ -26,6 +37,7 @@ struct DynamicToolTextEditor: View {
     @Binding var text: String
     let height: CGFloat
     var submit: (() -> Void)?
+    var requestInitialFocus: (() -> Bool)?
     @Environment(\.multilineTextAlignment) private var textAlignment
     @FocusState private var isFocused: Bool
 
@@ -35,6 +47,7 @@ struct DynamicToolTextEditor: View {
             .font(Theme.Typography.rowTitle)
             .scrollContentBackground(.hidden)
             .focused($isFocused)
+            .dynamicToolInitialFocus($isFocused, request: requestInitialFocus)
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.vertical, Theme.Spacing.md)
             .frame(height: height)

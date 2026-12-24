@@ -7,6 +7,7 @@ struct DynamicToolPresentation: Codable, Equatable, Sendable {
     var footer: String?
     var bodyAlignment: BodyAlignment?
     var dialog: DynamicToolDialog?
+    var initialFocus: String?
 }
 
 enum DynamicToolMessage: Decodable, Sendable {

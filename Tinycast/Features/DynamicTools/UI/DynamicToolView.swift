@@ -154,6 +154,7 @@ private struct DynamicToolElement: View {
     var positionsInSlot = true
     var inheritedAlignment: DynamicToolComponent.Layout.Horizontal?
     var fillsViewport = false
+    @FocusState private var isTextEntryFocused: Bool
     @Environment(\.controlSize) private var controlSize
     @Environment(\.dynamicToolStackScope) private var stackScope
     @Environment(\.dynamicToolRenderProbe) private var renderProbe
@@ -257,12 +258,16 @@ private struct DynamicToolElement: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 TextField(component.label ?? "Search", text: textInput)
+                    .focused($isTextEntryFocused)
+                    .dynamicToolInitialFocus($isTextEntryFocused, request: requestInitialFocus)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("tool-input-" + id)
             }
             .disabled(!enabled)
         case .password:
             SecureField(component.label ?? "Password", text: textInput)
+                .focused($isTextEntryFocused)
+                .dynamicToolInitialFocus($isTextEntryFocused, request: requestInitialFocus)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("tool-input-" + id)
                 .disabled(!enabled)
@@ -396,15 +401,18 @@ private struct DynamicToolElement: View {
             }
             Group {
                 if let height = component.editorHeight {
-                    DynamicToolTextEditor(label: label, text: textInput, height: CGFloat(height), submit: submit)
+                    DynamicToolTextEditor(label: label, text: textInput, height: CGFloat(height), submit: submit,
+                        requestInitialFocus: requestInitialFocus)
                 } else {
                     DynamicToolTextField(label: label, text: textInput, multiline: component.type == .multiline,
-                        submit: submit)
+                        submit: submit, requestInitialFocus: requestInitialFocus)
                 }
             }
             .accessibilityIdentifier("tool-input-" + id)
         }
     }
+
+    private func requestInitialFocus() -> Bool { session.takeInitialFocus(for: id) }
 
     @ViewBuilder
     private func section(_ component: DynamicToolComponent) -> some View {

@@ -9,6 +9,7 @@ struct DynamicToolsTest {
     static func main() throws {
         try wire()
         try transactions()
+        try initialFocus()
         try multilineSubmission()
         try longMultilineDrafts()
         try resizableDialog()
@@ -120,6 +121,38 @@ struct DynamicToolsTest {
         precondition(state.inputs["prompt"] == .text(""))
         try state.apply(txn(4, "", presentation: "{}"))
         precondition(state.dialog == nil && state.structureRevision == 3)
+    }
+
+    static func initialFocus() throws {
+        func snapshot(_ kind: String, focus: String = "draft", disabled: Bool = false,
+                      dialog: String = "") throws -> DynamicToolMessage {
+            try decode(#"""
+                {"type":"snapshot","version":3,"presentation":{"footer":"footer","initialFocus":"\#(focus)"\#(dialog)},
+                 "components":[{"id":"footer","type":"section","children":["draft"]},
+                    {"id":"draft","type":"\#(kind)","label":"Draft","disabled":\#(disabled)},
+                    {"id":"details","type":"label","label":"Details"}]}
+                """#)
+        }
+        for kind in ["text", "multiline", "search", "password"] {
+            var state = DynamicToolViewState()
+            try state.apply(snapshot(kind))
+            precondition(!state.takeInitialFocus(for: "details"))
+            try state.apply(txn(1, #"{"op":"set","id":"details","fields":{"label":"Updated"}}"#))
+            precondition(state.takeInitialFocus(for: "draft"))
+            precondition(!state.takeInitialFocus(for: "draft"))
+            precondition((try? state.apply(txn(2, "", presentation: #"{"initialFocus":"draft"}"#))) == nil)
+            precondition(state.revision == 2 && !state.takeInitialFocus(for: "draft"))
+        }
+        let modal = #","dialog":{"id":"modal","title":"Details","width":440,"height":300,"roots":["details"]}"#
+        var state = DynamicToolViewState()
+        for invalid in [try snapshot("button"), try snapshot("text", focus: "missing"),
+                        try snapshot("text", disabled: true), try snapshot("text", dialog: modal)] {
+            precondition((try? state.apply(invalid)) == nil && state.revision == nil)
+        }
+        try state.apply(snapshot("multiline"))
+        try state.apply(txn(1, #"{"op":"set","id":"draft","fields":{"disabled":true}}"#))
+        try state.apply(txn(2, #"{"op":"set","id":"draft","fields":{"disabled":false}}"#))
+        precondition(!state.takeInitialFocus(for: "draft"))
     }
 
     static func multilineSubmission() throws {
