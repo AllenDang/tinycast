@@ -28,7 +28,7 @@ schemes:
 
 settings:
   base:
-    MARKETING_VERSION: "0.4.11"
+    MARKETING_VERSION: "0.4.12"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     DEVELOPMENT_TEAM: ""

@@ -22,7 +22,7 @@ struct DynamicToolViewState {
 
     mutating func edit(_ value: DynamicToolValue, id: String) -> Bool {
         guard let component = component(id: id), component.type != .imageMask, component.disabled != true,
-            component.accepts(value), inputs[id] != value else { return false }
+            component.acceptsDraft(value), inputs[id] != value else { return false }
         inputs[id] = value
         return true
     }
@@ -216,7 +216,7 @@ struct DynamicToolViewState {
             if newComponent.type == .imageMask { return (id, modalIDs.contains(id) ? .text("") : maskDraft?.value ?? .text("")) }
             if !valueWrites.contains(id), let previous = component(id: id), previous.type == newComponent.type,
                 previous.selection == newComponent.selection,
-                let draft = inputs[id], newComponent.accepts(draft) { return (id, draft) }
+                let draft = inputs[id], newComponent.acceptsDraft(draft) { return (id, draft) }
             return newComponent.defaultInput.map { (id, $0) }
         })
         components = new

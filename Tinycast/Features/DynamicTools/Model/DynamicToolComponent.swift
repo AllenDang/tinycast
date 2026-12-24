@@ -193,6 +193,11 @@ struct DynamicToolComponent: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
+    func acceptsDraft(_ input: DynamicToolValue) -> Bool {
+        if type == .multiline, case .text = input { return true }
+        return accepts(input)
+    }
+
     func validate() throws {
         let needsLabel = isInput || type == .button || type == .label
         let allowsLabel = type != .divider && type != .row && type != .stack && type != .spacer

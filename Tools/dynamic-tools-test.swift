@@ -10,6 +10,7 @@ struct DynamicToolsTest {
         try wire()
         try transactions()
         try multilineSubmission()
+        try longMultilineDrafts()
         try resizableDialog()
         try boundsAndPermissions()
         try checkLayout()
@@ -142,6 +143,37 @@ struct DynamicToolsTest {
         precondition(state.activationEvent(component: "draft")?.values?["draft"] == .text("first\nsecond"))
         let invalid = try txn(4, #"{"op":"put","node":{"id":"field","type":"text","label":"Field","submitOnEnter":true}}"#)
         precondition((try? state.apply(invalid)) == nil)
+    }
+
+    static func longMultilineDrafts() throws {
+        var state = DynamicToolViewState()
+        try state.apply(decode(#"""
+            {"type":"snapshot","version":3,"components":[
+              {"id":"draft","type":"multiline","label":"Draft","submitOnEnter":true},
+              {"id":"send","type":"button","label":"Send"}
+            ]}
+            """#))
+        precondition(state.edit(.text("previous draft"), id: "draft"))
+        let pasted = String(repeating: "中文\n", count: 2000)
+        precondition(state.edit(.text(pasted), id: "draft"), "Pastes above 8 KiB must replace the old draft.")
+        try state.apply(txn(1, #"{"op":"set","id":"send","fields":{"label":"Submit"}}"#))
+        for source in ["send", "draft"] {
+            let bytes = try state.activationEvent(component: source)!.encoded()
+            let event = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            let values = event?["values"] as? [String: String]
+            precondition(event?["source"] as? String == source && values?["draft"] == pasted)
+        }
+
+        for oversized in [String(repeating: "x", count: DynamicToolLines.maximumLine + 1),
+                          String(repeating: "\n", count: DynamicToolLines.maximumLine / 2)] {
+            precondition(state.edit(.text(oversized), id: "draft"))
+            let activation = state.activationEvent(component: "send")!
+            precondition((try? activation.encoded()) == nil, "The whole encoded event must fit on one line.")
+            precondition(state.inputs["draft"] == .text(oversized), "An unsendable draft remains editable.")
+        }
+        precondition(state.edit(.text("shortened"), id: "draft"))
+        let shortened = state.activationEvent(component: "send")!
+        precondition(shortened.values?["draft"] == .text("shortened") && (try? shortened.encoded()) != nil)
     }
 
     static func resizableDialog() throws {

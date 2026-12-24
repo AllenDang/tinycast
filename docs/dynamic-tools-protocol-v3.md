@@ -78,6 +78,8 @@
 `multiline` 可用 `submitOnEnter: true` 启用回车提交：`activate` 的 `source` 为输入框 ID，`values` 包含当前草稿。
 Shift+Enter 换行，确认输入法候选或长按回车的重复事件不会发送 `activate`。默认保持原生编辑行为。
 
+原生多行草稿不按字节截断。若包含所有值及元数据的事件在 JSON 编码后超过 64 KiB，Tinycast 保留草稿、提示缩短输入，不发送该事件。声明中的文本 `value` 和启动 `argument` 仍各限 8 KiB。
+
 `multiline` 可在组件声明 中用 `notifyOnChange: true` 启用 200 ms 防抖的
 `change`；换视图后丢弃待发事件。菜单式 `picker` 和 `stepper` 可用
 `labelPlacement: "above"` 将标签置于原生控件上方，不改变值或事件。

@@ -60,10 +60,11 @@ struct DynamicToolEvent: Encodable, Sendable {
     }
 
     func encoded() throws -> Data {
+        let limit = DynamicToolLines.maximumLine
+        let oversized = DynamicToolError.invalid("The tool event exceeds 64 KiB. Shorten the input and try again.")
+        guard values?.values.contains(where: { ($0.text?.utf8.count ?? 0) > limit }) != true else { throw oversized }
         var data = try JSONEncoder().encode(self)
-        guard data.count <= DynamicToolLines.maximumLine else {
-            throw DynamicToolError.invalid("The tool event is too large.")
-        }
+        guard data.count <= limit else { throw oversized }
         data.append(10)
         return data
     }
